@@ -8,8 +8,8 @@ import { useTheme } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
 import { Card, EmptyState, ErrorState, FilterRow, Icon, IconButton, IconChip, Row, Screen, SearchBar, Select, Skeleton, SkeletonList, T, type Option } from "@/ui";
 import { FEMALE_PHOTO_MODULE, usePhotoSafeTeacherAvatars } from "@/screens/teacher-ops/lib/photo";
-import { DAY_LABELS, minsToDisplay, minsToHHMM, parseTimeToMins, todayKey, type DayKey } from "@/screens/teacher-ops/lib/time-utils";
-import { DayTimePicker, HourlyOverview } from "@/screens/teacher-ops/schedule/FinderControls";
+import { DAY_KEYS, DAY_LABELS, minsToDisplay, minsToHHMM, parseTimeToMins, todayKey, type DayKey } from "@/screens/teacher-ops/lib/time-utils";
+import { DayTimePicker, HourlyOverview, formatSelectedDays } from "@/screens/teacher-ops/schedule/FinderControls";
 import { BusyTeacherRow, FreeTeacherCard } from "@/screens/teacher-ops/schedule/FinderCards";
 import type { AvailabilityResponse, BusyTeacher, FreeTeacher, HourlySlot } from "@/screens/teacher-ops/schedule/types";
 
@@ -38,7 +38,15 @@ export function FreeTeacherFinder({ onViewSchedule }: { onViewSchedule: (teacher
   const canSeeFemale = can(FEMALE_PHOTO_MODULE, "read");
   const safePhotos = usePhotoSafeTeacherAvatars(!canSeeFemale);
   const today = todayKey();
-  const [day, setDay] = useState<DayKey>(today);
+  const [days, setDays] = useState<DayKey[]>(() => [today]);
+  const day = days[0];
+  const multiDay = days.length > 1;
+  const toggleDay = (key: DayKey) =>
+    setDays((prev) => {
+      if (prev.includes(key)) return prev.length === 1 ? prev : prev.filter((d) => d !== key);
+      const next = new Set([...prev, key]);
+      return DAY_KEYS.filter((d) => next.has(d));
+    });
   const [startMins, setStartMins] = useState<number>(defaultStartMins);
   const [endMins, setEndMins] = useState<number>(() => defaultStartMins() + 60);
   const [exactMode, setExactMode] = useState(false);
@@ -49,6 +57,7 @@ export function FreeTeacherFinder({ onViewSchedule }: { onViewSchedule: (teacher
 
   const duration = endMins - startMins;
   const { data: reply, loading, error, refreshing, refresh, retry } = useFetch<AvailabilityResponse>("/api/admin/teachers/schedule/availability", {
+    days: days.join(","),
     day,
     start: minsToHHMM(startMins),
     end: minsToHHMM(endMins),
@@ -122,7 +131,7 @@ export function FreeTeacherFinder({ onViewSchedule }: { onViewSchedule: (teacher
 
   const filtersActive = category !== "all" || search.trim() !== "";
   const categoryOptions = useMemo<Option[]>(() => [{ value: "all", label: "All categories" }, ...categories.map((cat) => ({ value: cat._id, label: cat.name }))], [categories]);
-  const dayLong = DAY_LABELS[day].long;
+  const dayLong = formatSelectedDays(days);
 
   const results = error && !loading ? (
     <Card padding={0}>
@@ -137,7 +146,7 @@ export function FreeTeacherFinder({ onViewSchedule }: { onViewSchedule: (teacher
         tone="warning"
         compact
         title={filtersActive ? "No free teacher matches your search" : "No teacher is free at this time"}
-        message={filtersActive ? "Clear the search or category filter to see every free teacher." : `Every active teacher has a class on ${dayLong} between ${minsToDisplay(startMins)} and ${minsToDisplay(endMins)}.`}
+        message={filtersActive ? "Clear the search or category filter to see every free teacher." : multiDay ? `No active teacher is free across all selected days (${dayLong}) between ${minsToDisplay(startMins)} and ${minsToDisplay(endMins)}.` : `Every active teacher has a class on ${dayLong} between ${minsToDisplay(startMins)} and ${minsToDisplay(endMins)}.`}
         actionLabel={filtersActive ? "Clear filters" : suggestion ? `Try ${suggestion.label} (${suggestion.freeCount} free)` : undefined}
         onAction={
           filtersActive
@@ -156,12 +165,13 @@ export function FreeTeacherFinder({ onViewSchedule }: { onViewSchedule: (teacher
   const header = (
     <View style={{ gap: 16, paddingBottom: rows.length > 0 ? 12 : 0 }}>
       <DayTimePicker
-        day={day}
+        days={days}
         today={today}
         startMins={startMins}
         endMins={endMins}
         exactMode={exactMode}
-        onDay={setDay}
+        onToggleDay={toggleDay}
+        onDays={setDays}
         onToggleExact={() => setExactMode((v) => !v)}
         onPickHour={pickHour}
         onPickDuration={pickDuration}
@@ -209,8 +219,8 @@ export function FreeTeacherFinder({ onViewSchedule }: { onViewSchedule: (teacher
   const photoOf = (t: FreeTeacher | BusyTeacher): string | null => (canSeeFemale ? t.avatar || null : safePhotos[t._id] || null);
 
   const renderItem = ({ item }: { item: ListRow }) => {
-    if (item.kind === "free") return <FreeTeacherCard teacher={item.teacher} photo={photoOf(item.teacher)} dayShort={DAY_LABELS[day].short} onViewSchedule={onViewSchedule} />;
-    if (item.kind === "busy") return <BusyTeacherRow teacher={item.teacher} photo={photoOf(item.teacher)} onViewSchedule={onViewSchedule} />;
+    if (item.kind === "free") return <FreeTeacherCard teacher={item.teacher} photo={photoOf(item.teacher)} dayShort={DAY_LABELS[day].short} dayCount={days.length} onViewSchedule={onViewSchedule} />;
+    if (item.kind === "busy") return <BusyTeacherRow teacher={item.teacher} photo={photoOf(item.teacher)} multiDay={multiDay} onViewSchedule={onViewSchedule} />;
     return (
       <Pressable
         onPress={() => setShowBusy((v) => !v)}

@@ -6,7 +6,7 @@ import { LEAD_SOURCES, LEAD_SOURCE_META, LEAD_STATUS_LABELS, type LeadSource, ty
 import { DATE_FIELDS, DEFAULT_DATE_PRESET, SORT_OPTIONS, dateLabel, makeDefaultFilters, type LeadFilterState } from "@/screens/leads/lib/lead-filter-state";
 import { describeCondition, isConditionComplete, type DescribeLabels, type FilterCondition, type FilterField } from "@/screens/leads/lib/lead-filters";
 import { useSavedViews } from "@/screens/leads/lib/saved-views";
-import type { CrmAgent } from "@/screens/leads/lib/types";
+import type { CountryCount, CrmAgent } from "@/screens/leads/lib/types";
 import { AdvancedFiltersSheet } from "@/screens/leads/parts/AdvancedFiltersSheet";
 import { AgentPickerSheet } from "@/screens/leads/parts/AgentSheets";
 import { DateFilterSheet, SavedViewsSheet, SortSheet } from "@/screens/leads/parts/FilterSheets";
@@ -71,6 +71,7 @@ interface LeadFilterBarProps {
   /** Resets every filter and the search, keeping the sort order */
   onClear: () => void;
   agents: CrmAgent[];
+  countries?: CountryCount[];
   /** Leads per source and how many are on the page out of how many match; null until the first reply has arrived */
   counts: LeadFilterCounts | null;
 }
@@ -82,7 +83,7 @@ export interface LeadFilterCounts {
 }
 
 /** Search, date range, CRM in-charge, more filters, saved filters, sort and the source chips */
-export function LeadFilterBar({ value, onChange, searchText, onSearchText, onClear, agents, counts }: LeadFilterBarProps) {
+export function LeadFilterBar({ value, onChange, searchText, onSearchText, onClear, agents, countries, counts }: LeadFilterBarProps) {
   const [open, setOpen] = useState<OpenSheet>(null);
   const savedViews = useSavedViews();
   const close = () => setOpen(null);
@@ -185,6 +186,7 @@ export function LeadFilterBar({ value, onChange, searchText, onSearchText, onCle
         visible={open === "more"}
         conditions={value.conditions}
         agents={agents}
+        countries={countries}
         onApply={(conditions) => {
           onChange({ ...value, conditions });
           close();

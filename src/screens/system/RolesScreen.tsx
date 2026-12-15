@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { FlatList, RefreshControl, View } from "react-native";
+import { FlatList, RefreshControl, ScrollView, View } from "react-native";
 
 import { api, errorMessage } from "@/api/client";
 import { ReadOnlyNotice, usePermissions } from "@/auth/PermissionContext";
@@ -11,10 +11,11 @@ import { RoleFormSheet } from "@/screens/system/roles/RoleFormSheet";
 import { UserCard, whatsappNumber } from "@/screens/system/roles/UserCard";
 import { ResetPasswordSheet, UserFormSheet } from "@/screens/system/roles/UserSheets";
 import type { Role, RolesReply, UserAccount, UsersReply } from "@/screens/system/roles/types";
+import { WorkflowTab } from "@/screens/system/roles/WorkflowTab";
 import { useTheme } from "@/theme/ThemeContext";
-import { ActionMenu, EmptyState, ErrorState, Fab, Screen, Segmented, SkeletonList, T, confirmAsync, toast } from "@/ui";
+import { ActionMenu, Button, EmptyState, ErrorState, Fab, Row, Screen, SearchBar, Segmented, SkeletonList, T, confirmAsync, toast } from "@/ui";
 
-type Tab = "roles" | "users";
+type Tab = "roles" | "users" | "workflow";
 
 /**
  * The website's /roles page ("Staff & Granular Roles"): roles with their per-module CRUD permission matrix,
@@ -35,6 +36,14 @@ export default function RolesScreen() {
   const usersFetch = useFetch<UsersReply>(usersOpened ? "/api/users" : null, { limit: 100 });
   const roles = useMemo(() => rolesFetch.data?.roles ?? [], [rolesFetch.data]);
   const users = useMemo(() => usersFetch.data?.users ?? [], [usersFetch.data]);
+  const [userQuery, setUserQuery] = useState("");
+  const shownUsers = useMemo(() => {
+    const q = userQuery.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter((u) => [u.fullName, u.email, u.phone, u.role, u.employeeId, u.designation, u.department].some((v) => (v || "").toLowerCase().includes(q)));
+  }, [users, userQuery]);
+  const idsToFix = useMemo(() => users.filter((u) => !String(u.employeeId || "").trim() || /^FAJR-/i.test(String(u.employeeId))).length, [users]);
+  const [assigningIds, setAssigningIds] = useState(false);
 
   const [roleMenu, setRoleMenu] = useState<Role | null>(null);
   const [detailRole, setDetailRole] = useState<Role | null>(null);
@@ -45,7 +54,7 @@ export default function RolesScreen() {
 
   const switchTab = (next: Tab) => {
     setTab(next);
-    if (next === "users") setUsersOpened(true);
+    if (next === "users" || next === "workflow") setUsersOpened(true);
   };
 
   const reloadAll = useCallback(() => {
@@ -88,11 +97,55 @@ export default function RolesScreen() {
     }
   };
 
+  const sendInvite = async (user: UserAccount) => {
+    if (!user.email) {
+      toast.error("This user has no email address.");
+      return;
+    }
+    try {
+      const d = await api.post<{ message?: string }>(`/api/users/${user._id}/send-invite`, {}, { timeoutMs: 60_000 });
+      toast.success(d.message || `Login & reset instructions sent to ${user.email}!`);
+    } catch (e) {
+      toast.error(errorMessage(e, "Failed to send email."));
+    }
+  };
+
+  const assignIds = async () => {
+    const ok = await confirmAsync({
+      title: `Update employee IDs for ${idsToFix} user(s)?`,
+      message: "Old FAJR- IDs become FJRE- (same number), and users with no ID get the next FJRE number, oldest account first.",
+      confirmText: "Update IDs",
+    });
+    if (!ok) return;
+    setAssigningIds(true);
+    try {
+      const d = await api.post<{ message?: string }>("/api/users/employee-ids", {});
+      toast.success(d.message || "Employee IDs updated.");
+      void usersFetch.reload();
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not assign employee IDs"));
+    } finally {
+      setAssigningIds(false);
+    }
+  };
+
+  const moveRole = async (roleId: string, reportsTo: string | null) => {
+    try {
+      const d = await api.patch<{ success?: boolean; message?: string; data?: { reportsTo: string | null } }>("/api/roles/hierarchy", { roleId, reportsTo });
+      const next = d.data ? d.data.reportsTo : reportsTo;
+      rolesFetch.setData((prev) => (prev ? { ...prev, roles: (prev.roles ?? []).map((r) => (r._id === roleId ? { ...r, reportsTo: next } : r)) } : prev));
+      toast.success(d.message || "Reporting line updated.");
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not change the reporting line"));
+    }
+  };
+
   const openRoleMenu = useCallback((role: Role) => setRoleMenu(role), []);
   const openUserMenu = useCallback((user: UserAccount) => setUserMenu(user), []);
   const viewRole = useCallback((role: Role) => setDetailRole(role), []);
 
   const active = tab === "roles" ? rolesFetch : usersFetch;
+  const workflowReady = !!rolesFetch.data && !!usersFetch.data;
   const header = (
     <View style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 4, gap: 12, backgroundColor: c.bg }}>
       <Segmented
@@ -101,6 +154,7 @@ export default function RolesScreen() {
         options={[
           { value: "roles", label: "Roles", icon: "shield", count: roles.length },
           { value: "users", label: "Users", icon: "users", count: users.length },
+          { value: "workflow", label: "Workflow", icon: "git-branch" },
         ]}
       />
       <ReadOnlyNotice module="roles-permissions" featureName="Role & Permission" />
@@ -115,6 +169,18 @@ export default function RolesScreen() {
 
   const body = () => {
     // No data and no error yet also covers the moment the Users tab is first opened, before its load starts
+    if (tab === "workflow") {
+      if (!workflowReady && !rolesFetch.error && !usersFetch.error) return <SkeletonList count={5} lines={2} style={{ padding: 16 }} />;
+      if (!workflowReady) return <ErrorState message={rolesFetch.error || usersFetch.error} onRetry={reloadAll} />;
+      return (
+        <ScrollView
+          contentContainerStyle={{ padding: 16, paddingBottom: 96 }}
+          refreshControl={<RefreshControl refreshing={rolesFetch.refreshing || usersFetch.refreshing} onRefresh={reloadAll} colors={[c.primary]} tintColor={c.primary} progressBackgroundColor={c.surface} />}
+        >
+          <WorkflowTab roles={roles} users={users} canEdit={canUpdate} onMove={moveRole} />
+        </ScrollView>
+      );
+    }
     if (!active.data && !active.error) return <SkeletonList count={5} lines={3} style={{ padding: 16 }} />;
     if (active.error && !active.data) return <ErrorState message={active.error} onRetry={active.retry} />;
     if (tab === "roles") {
@@ -132,10 +198,21 @@ export default function RolesScreen() {
     }
     return (
       <FlatList
-        data={users}
+        data={shownUsers}
         keyExtractor={(user) => user._id}
         contentContainerStyle={{ padding: 16, gap: 12, paddingBottom: 96 }}
-        ListHeaderComponent={intro}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <View style={{ gap: 10 }}>
+            {intro}
+            <SearchBar value={userQuery} onChangeText={setUserQuery} placeholder="Search name, email, ID, role" />
+            {canUpdate && idsToFix > 0 ? (
+              <Row>
+                <Button title={`Fix ${idsToFix} employee ID${idsToFix === 1 ? "" : "s"}`} icon="hash" size="sm" variant="outline" loading={assigningIds} onPress={() => void assignIds()} />
+              </Row>
+            ) : null}
+          </View>
+        }
         refreshControl={<RefreshControl refreshing={usersFetch.refreshing} onRefresh={() => void usersFetch.refresh()} colors={[c.primary]} tintColor={c.primary} progressBackgroundColor={c.surface} />}
         ListEmptyComponent={<EmptyState icon="users" title="No users found." message={canCreate ? 'Tap "Create User" to add a staff or administrator.' : undefined} />}
         renderItem={({ item }) => <UserCard user={item} onPress={openUserMenu} />}
@@ -149,7 +226,7 @@ export default function RolesScreen() {
         {body()}
       </Screen>
 
-      {canCreate ? (
+      {canCreate && tab !== "workflow" ? (
         <Fab
           label={tab === "roles" ? "Create Role" : "Create User"}
           onPress={() => (tab === "roles" ? setRoleForm({ role: null }) : setUserForm({ user: null }))}
@@ -174,8 +251,9 @@ export default function RolesScreen() {
         title={userMenu?.fullName}
         subtitle={userMenu ? `${userMenu.email} · ${userMenu.role}` : undefined}
         actions={[
+          { key: "invite", label: "Send Login & Reset Email", description: userMenu?.email, icon: "send", hidden: !canUpdate || !userMenu?.email, onPress: () => userMenu && void sendInvite(userMenu) },
           { key: "reset", label: "Reset Password", icon: "key", hidden: !canUpdate, onPress: () => userMenu && setResetFor(userMenu) },
-          { key: "edit", label: "Edit User", description: "Name, email, phone, role and status", icon: "edit-2", hidden: !canUpdate, onPress: () => userMenu && setUserForm({ user: userMenu }) },
+          { key: "edit", label: "Edit User", description: "Name, ID, designation, phone, role and status", icon: "edit-2", hidden: !canUpdate, onPress: () => userMenu && setUserForm({ user: userMenu }) },
           {
             key: "status",
             label: userMenu?.isActive === false ? "Activate" : "Deactivate",

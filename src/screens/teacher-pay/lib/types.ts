@@ -52,6 +52,12 @@ export interface TeacherSalaryRecord {
   invoiceId?: string | null;
   notes?: string;
   createdAt?: string;
+  /** Whole percent of the month's routine classes done; null when the teacher has no routine */
+  classPercentage?: number | null;
+  /** A finished, pending month under the threshold */
+  locked?: boolean;
+  /** The Teachers Development Department released the lock */
+  lockReleased?: boolean;
 }
 
 export interface TeacherSalariesReply {
@@ -106,6 +112,11 @@ export interface SalaryReportRow {
   attendancePercentage: number;
   /** "Excellent" | "Good" | "Average" | "Poor" | "N/A" */
   overallPerformance: string;
+  /** Class percentage of the month (classes done ÷ routine classes); null without a routine */
+  classPercentage?: number | null;
+  countedClasses?: number;
+  routineClasses?: number;
+  lockState?: import("@/screens/teacher-pay/lib/salary-lock").SalaryLockState;
 }
 
 export interface SalaryReportReply {

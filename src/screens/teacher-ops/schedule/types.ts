@@ -9,6 +9,8 @@ import type { DayKey } from "@/screens/teacher-ops/lib/time-utils";
 export interface BookingItem {
   _id: string;
   source: "schedule" | "session";
+  /** Which selected day the booking is on (multi-day searches) */
+  day?: DayKey;
   startMins: number;
   endMins: number;
   startTime: string;
@@ -46,6 +48,8 @@ export interface FreeTeacher extends AvailabilityTeacherBase {
 
 export interface BusyTeacher extends AvailabilityTeacherBase {
   conflicts: BookingItem[];
+  busyDays?: DayKey[];
+  freeDays?: DayKey[];
   nextFreeAtMins: number;
   nextFreeAt: string;
 }
@@ -63,6 +67,7 @@ export interface AvailabilityResponse {
   success: boolean;
   message?: string;
   day: DayKey;
+  days?: DayKey[];
   slot: { start: string; end: string; startMins: number; endMins: number; label: string };
   summary: { totalTeachers: number; freeCount: number; busyCount: number };
   free: FreeTeacher[];

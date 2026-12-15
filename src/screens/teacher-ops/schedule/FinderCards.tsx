@@ -4,7 +4,7 @@ import { Pressable, Text, View } from "react-native";
 import { useTheme } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
 import { Avatar, Badge, Icon, Row, T } from "@/ui";
-import { formatDuration } from "@/screens/teacher-ops/lib/time-utils";
+import { DAY_LABELS, formatDuration, type DayKey } from "@/screens/teacher-ops/lib/time-utils";
 import { CopyId, PhoneActions, Tag } from "@/screens/teacher-ops/schedule/parts";
 import type { BusyTeacher, FreeTeacher } from "@/screens/teacher-ops/schedule/types";
 
@@ -31,7 +31,7 @@ function Line({ icon, color, children }: { icon: React.ComponentProps<typeof Ico
  * One free teacher: their free window, the day's load, next class and contact.
  * `photo` is the photo this viewer may see (the availability route's own avatar ignores the female-photo rule), or null.
  */
-export const FreeTeacherCard = memo(function FreeTeacherCard({ teacher: t, photo, dayShort, onViewSchedule }: { teacher: FreeTeacher; photo: string | null; dayShort: string; onViewSchedule: (name: string) => void }) {
+export const FreeTeacherCard = memo(function FreeTeacherCard({ teacher: t, photo, dayShort, dayCount = 1, onViewSchedule }: { teacher: FreeTeacher; photo: string | null; dayShort: string; dayCount?: number; onViewSchedule: (name: string) => void }) {
   const { c } = useTheme();
   return (
     <View style={{ gap: 10, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: `${c.success}40`, backgroundColor: c.surface }}>
@@ -47,24 +47,24 @@ export const FreeTeacherCard = memo(function FreeTeacherCard({ teacher: t, photo
           </Row>
         </View>
       </Row>
-      <Tag label={t.isFreeAllDay ? "Free all day" : `Free till ${t.freeUntil}`} tone="success" icon="check-circle" solid />
+      <Tag label={t.isFreeAllDay ? (dayCount > 1 ? `Free all ${dayCount} days` : "Free all day") : `Free till ${t.freeUntil}`} tone="success" icon="check-circle" solid />
 
       <View style={{ gap: 6 }}>
         <Line icon="clock" color={c.success}>
           <T variant="small" color="muted">
-            Free window <T variant="smallStrong">{t.freeFrom} – {t.freeUntil}</T>
+            {dayCount > 1 ? "Common free window" : "Free window"} <T variant="smallStrong">{t.freeFrom} – {t.freeUntil}</T>
             <T variant="small" color="faint"> ({formatDuration(t.freeWindowMins)})</T>
           </T>
         </Line>
         <Line icon="book-open" color={c.primary}>
           <T variant="small" color="muted">
-            {t.classesOnDay === 0 ? `No classes on ${dayShort}` : `${t.classesOnDay} ${t.classesOnDay === 1 ? "class" : "classes"} on ${dayShort} (${formatDuration(t.busyMinsOnDay)} busy)`}
+            {t.classesOnDay === 0 ? (dayCount > 1 ? "No classes on selected days" : `No classes on ${dayShort}`) : `${t.classesOnDay} ${t.classesOnDay === 1 ? "class" : "classes"} ${dayCount > 1 ? `across ${dayCount} days` : `on ${dayShort}`} (${formatDuration(t.busyMinsOnDay)} busy)`}
           </T>
         </Line>
         {t.nextClass ? (
           <Line icon="arrow-right" color={c.textFaint}>
             <T variant="small" color="muted" numberOfLines={2}>
-              Next class <T variant="smallStrong">{t.nextClass.startTime}</T>
+              Next class <T variant="smallStrong">{dayCount > 1 && t.nextClass.day ? `${DAY_LABELS[t.nextClass.day].short} ` : ""}{t.nextClass.startTime}</T>
               {t.nextClass.studentName ? ` · ${t.nextClass.studentName}` : ""}
               {t.nextClass.courseTitle ? <T variant="small" color="faint">{` · ${t.nextClass.courseTitle}`}</T> : null}
             </T>
@@ -88,7 +88,7 @@ export const FreeTeacherCard = memo(function FreeTeacherCard({ teacher: t, photo
 });
 
 /** One busy teacher: the classes in the way and when they are free again (`photo` as in FreeTeacherCard) */
-export const BusyTeacherRow = memo(function BusyTeacherRow({ teacher: t, photo, onViewSchedule }: { teacher: BusyTeacher; photo: string | null; onViewSchedule: (name: string) => void }) {
+export const BusyTeacherRow = memo(function BusyTeacherRow({ teacher: t, photo, multiDay = false, onViewSchedule }: { teacher: BusyTeacher; photo: string | null; multiDay?: boolean; onViewSchedule: (name: string) => void }) {
   const { c } = useTheme();
   return (
     <View style={{ gap: 8, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: `${c.danger}33`, backgroundColor: c.dangerSoft }}>
@@ -105,8 +105,9 @@ export const BusyTeacherRow = memo(function BusyTeacherRow({ teacher: t, photo, 
         </View>
       </Row>
       <View style={{ gap: 3 }}>
-        {t.conflicts.map((conflict) => (
-          <T key={conflict._id} variant="small" numberOfLines={1}>
+        {t.conflicts.map((conflict, idx) => (
+          <T key={`${conflict._id}-${conflict.day || idx}`} variant="small" numberOfLines={1}>
+            {multiDay && conflict.day ? <T variant="caption" weight="800" color="danger">{`${DAY_LABELS[conflict.day as DayKey].short.toUpperCase()} `}</T> : null}
             <T variant="smallStrong" color="danger">
               {conflict.startTime} – {conflict.endTime}
             </T>
@@ -114,6 +115,11 @@ export const BusyTeacherRow = memo(function BusyTeacherRow({ teacher: t, photo, 
             {conflict.courseTitle ? <T variant="small" color="faint">{` · ${conflict.courseTitle}`}</T> : null}
           </T>
         ))}
+        {multiDay && t.freeDays && t.freeDays.length > 0 ? (
+          <T variant="caption" color="success" weight="700">
+            Free on {t.freeDays.map((d) => DAY_LABELS[d].short).join(", ")}
+          </T>
+        ) : null}
       </View>
       <Row justify="space-between" gap={8}>
         <Tag label={`Free again ${t.nextFreeAt}`} tone="danger" />

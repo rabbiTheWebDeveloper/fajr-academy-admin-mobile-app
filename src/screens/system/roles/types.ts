@@ -9,6 +9,8 @@ export interface Role {
   permissions?: string[];
   status?: "active" | "inactive";
   usersCount?: number;
+  /** The role it reports to on the Workflow chart; null/absent = the CEO */
+  reportsTo?: string | null;
 }
 
 export interface RolesReply {
@@ -26,6 +28,11 @@ export interface UserAccount {
   role: string;
   isActive?: boolean;
   avatar?: string;
+  employeeId?: string;
+  designation?: string;
+  department?: string;
+  emergencyContactNumber?: string;
+  bloodGroup?: string;
 }
 
 export interface UsersReply {

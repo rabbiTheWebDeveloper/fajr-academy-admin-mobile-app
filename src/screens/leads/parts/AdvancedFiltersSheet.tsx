@@ -16,11 +16,13 @@ import {
   type FilterOp,
   type FilterValueKind,
 } from "@/screens/leads/lib/lead-filters";
-import type { CrmAgent } from "@/screens/leads/lib/types";
+import { COUNTRIES, flagEmoji } from "@/screens/leads/lib/countries";
+import { UNKNOWN_COUNTRY, countryName, filterValueToCode } from "@/screens/leads/lib/lead-country";
+import type { CountryCount, CrmAgent } from "@/screens/leads/lib/types";
 import { AgentPickerSheet } from "@/screens/leads/parts/AgentSheets";
 import { useTheme } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
-import { Button, Card, Chip, Icon, IconButton, Input, Row, Select, Sheet, T } from "@/ui";
+import { Button, Card, Chip, Icon, IconButton, Input, MultiSelect, Row, Select, Sheet, T } from "@/ui";
 
 /** Switching operators keeps what was typed when the new operator takes the same kind of value */
 function withOperator(condition: FilterCondition, op: FilterOp): FilterCondition {
@@ -53,11 +55,32 @@ interface ValueEditorProps {
   condition: FilterCondition;
   kind: FilterValueKind;
   agents: CrmAgent[];
+  countries?: CountryCount[];
   onChange: (value: FilterCondition["value"]) => void;
   onPickAgents: () => void;
 }
 
-function ValueEditor({ condition, kind, agents, onChange, onPickAgents }: ValueEditorProps) {
+/** Countries with lead counts first (as the server counted them), then every other country */
+function countryOptions(counts: CountryCount[] | undefined, selected: string[]) {
+  const seen = new Set<string>();
+  const options: { value: string; label: string }[] = [];
+  for (const row of counts ?? []) {
+    seen.add(row.country);
+    options.push({ value: row.country, label: `${row.country === UNKNOWN_COUNTRY ? "❔" : flagEmoji(row.country)} ${row.label || countryName(row.country)} (${row.count})` });
+  }
+  for (const value of selected) {
+    const code = filterValueToCode(value);
+    if (!seen.has(value) && !seen.has(code)) {
+      seen.add(value);
+      options.push({ value, label: value === UNKNOWN_COUNTRY ? "Unknown" : countryName(code) });
+    }
+  }
+  if (!seen.has(UNKNOWN_COUNTRY)) options.push({ value: UNKNOWN_COUNTRY, label: "❔ Unknown" });
+  for (const country of COUNTRIES) if (!seen.has(country.iso)) options.push({ value: country.iso, label: `${flagEmoji(country.iso)} ${country.name}` });
+  return options;
+}
+
+function ValueEditor({ condition, kind, agents, countries, onChange, onPickAgents }: ValueEditorProps) {
   const { c } = useTheme();
   const list = Array.isArray(condition.value) ? condition.value : [];
 
@@ -82,6 +105,8 @@ function ValueEditor({ condition, kind, agents, onChange, onPickAgents }: ValueE
         </Pressable>
       );
     }
+    case "countries":
+      return <MultiSelect<string> values={list} options={countryOptions(countries, list)} onChange={onChange} searchable title="Countries" placeholder="Choose countries…" />;
     case "text":
       return <Input value={typeof condition.value === "string" ? condition.value : ""} onChangeText={onChange} placeholder="e.g. Saudi Arabia" maxLength={80} autoCapitalize="words" />;
     case "count":
@@ -109,12 +134,13 @@ interface AdvancedFiltersSheetProps {
   visible: boolean;
   conditions: FilterCondition[];
   agents: CrmAgent[];
+  countries?: CountryCount[];
   onApply: (next: FilterCondition[]) => void;
   onClose: () => void;
 }
 
 /** "More filters": a list of conditions a lead must all match, built from the server's whitelist of fields */
-export function AdvancedFiltersSheet({ visible, conditions, agents, onApply, onClose }: AdvancedFiltersSheetProps) {
+export function AdvancedFiltersSheet({ visible, conditions, agents, countries, onApply, onClose }: AdvancedFiltersSheetProps) {
   const { c } = useTheme();
   const [draft, setDraft] = useState<FilterCondition[]>(conditions);
   const [picking, setPicking] = useState<number | null>(null);
@@ -177,7 +203,7 @@ export function AdvancedFiltersSheet({ visible, conditions, agents, onApply, onC
                 onChange={(op) => update(index, withOperator(condition, op))}
               />
             ) : null}
-            {opDef ? <ValueEditor condition={condition} kind={opDef.value} agents={agents} onChange={(value) => update(index, { ...condition, value })} onPickAgents={() => setPicking(index)} /> : null}
+            {opDef ? <ValueEditor condition={condition} kind={opDef.value} agents={agents} countries={countries} onChange={(value) => update(index, { ...condition, value })} onPickAgents={() => setPicking(index)} /> : null}
             {!isConditionComplete(condition) ? (
               <T variant="caption" color="warning" weight="600">
                 Fill this in, or remove it, to apply.

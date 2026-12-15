@@ -35,13 +35,32 @@ function LinkButton({ label, icon, onPress }: { label: string; icon?: React.Comp
   );
 }
 
+const DAY_PRESETS: { label: string; days: DayKey[] }[] = [
+  { label: "Sat · Mon · Wed", days: ["monday", "wednesday", "saturday"] },
+  { label: "Sun · Tue · Thu", days: ["sunday", "tuesday", "thursday"] },
+  { label: "All 7 days", days: [...DAY_KEYS] },
+];
+
+export function sameDays(a: DayKey[], b: DayKey[]): boolean {
+  return a.length === b.length && a.every((d, i) => d === b[i]);
+}
+
+/** "Monday", "Sun, Tue, Thu" or "All 7 days" */
+export function formatSelectedDays(days: DayKey[]): string {
+  if (days.length === 1) return DAY_LABELS[days[0]].long;
+  if (days.length === DAY_KEYS.length) return "All 7 days";
+  return days.map((d) => DAY_LABELS[d].short).join(", ");
+}
+
 interface PickerProps {
-  day: DayKey;
+  days: DayKey[];
   today: DayKey;
   startMins: number;
   endMins: number;
   exactMode: boolean;
-  onDay: (day: DayKey) => void;
+  /** Tap a day: add or remove it (at least one stays) */
+  onToggleDay: (day: DayKey) => void;
+  onDays: (days: DayKey[]) => void;
   onToggleExact: () => void;
   onPickHour: (mins: number) => void;
   onPickDuration: (mins: number) => void;
@@ -50,22 +69,27 @@ interface PickerProps {
 }
 
 /** Step 1 "Pick a day" and step 2 "Pick a time" */
-export function DayTimePicker({ day, today, startMins, endMins, exactMode, onDay, onToggleExact, onPickHour, onPickDuration, onExactStart, onExactEnd }: PickerProps) {
+export function DayTimePicker({ days, today, startMins, endMins, exactMode, onToggleDay, onDays, onToggleExact, onPickHour, onPickDuration, onExactStart, onExactEnd }: PickerProps) {
   const { c } = useTheme();
   const duration = endMins - startMins;
 
   return (
     <Card style={{ gap: 18 }}>
       <View style={{ gap: 10 }}>
-        <StepTitle step={1} title="Pick a day" action={day !== today ? <LinkButton label="Back to today" onPress={() => onDay(today)} /> : undefined} />
+        <StepTitle step={1} title={days.length > 1 ? `Pick day(s) · ${days.length} selected` : "Pick day(s)"} action={!sameDays(days, [today]) ? <LinkButton label="Today only" onPress={() => onDays([today])} /> : undefined} />
+        <Row gap={6} wrap>
+          {DAY_PRESETS.map((preset) => (
+            <Chip key={preset.label} label={preset.label} selected={sameDays(days, preset.days)} onPress={() => onDays(preset.days)} />
+          ))}
+        </Row>
         <Row gap={5}>
           {DAY_KEYS.map((key) => {
-            const active = key === day;
+            const active = days.includes(key);
             const isToday = key === today;
             return (
               <Pressable
                 key={key}
-                onPress={() => onDay(key)}
+                onPress={() => onToggleDay(key)}
                 accessibilityRole="button"
                 accessibilityLabel={`${DAY_LABELS[key].long}${isToday ? ", today" : ""}`}
                 accessibilityState={{ selected: active }}
@@ -86,6 +110,9 @@ export function DayTimePicker({ day, today, startMins, endMins, exactMode, onDay
             );
           })}
         </Row>
+        <T variant="caption" color="faint">
+          Tap several days to find teachers free on all of them at the same time.
+        </T>
       </View>
 
       <View style={{ gap: 10 }}>
@@ -119,7 +146,7 @@ export function DayTimePicker({ day, today, startMins, endMins, exactMode, onDay
         )}
         <T variant="small" color="muted">
           Showing teachers free on{" "}
-          <T variant="smallStrong">{DAY_LABELS[day].long}</T> from <T variant="smallStrong">{minsToDisplay(startMins)}</T> to <T variant="smallStrong">{minsToDisplay(endMins)}</T>.
+          <T variant="smallStrong">{days.length > 1 ? `all ${days.length} days (${formatSelectedDays(days)})` : formatSelectedDays(days)}</T> from <T variant="smallStrong">{minsToDisplay(startMins)}</T> to <T variant="smallStrong">{minsToDisplay(endMins)}</T>.
         </T>
       </View>
     </Card>

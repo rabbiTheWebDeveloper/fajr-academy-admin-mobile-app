@@ -6,7 +6,8 @@ import { academyMonthKey, formatMoney, formatMonthKey } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
 import { useNav } from "@/navigation/nav";
 import { useTheme } from "@/theme/ThemeContext";
-import { Button, ButtonRow, Card, EmptyState, ErrorState, Fab, IconButton, InfoGrid, MonthPicker, Row, Screen, Select, SectionHeader, SkeletonList, T, toast } from "@/ui";
+import { Badge, Button, ButtonRow, Card, Col, EmptyState, ErrorState, Fab, IconButton, InfoGrid, MonthPicker, Row, Screen, Select, SectionHeader, Sheet, SkeletonList, T, toast } from "@/ui";
+import { pickAndUploadSalaries, shareUploadTemplate, type BulkUploadResult } from "@/screens/teacher-pay/reports/bulk";
 import { formFromReportRow, newSalaryForm, type SalaryForm } from "@/screens/teacher-pay/lib/salary-form";
 import type { SalaryMutationReply, SalaryReportReply, SalaryReportRow, TeacherChoicesReply } from "@/screens/teacher-pay/lib/types";
 import { ListShell } from "@/screens/teacher-pay/parts/ListShell";
@@ -41,7 +42,29 @@ export default function TeacherSalaryReportsScreen() {
   const teachers = useMemo(() => teachersQuery.data?.teachers ?? [], [teachersQuery.data]);
 
   const reportData = useMemo(() => report.data?.data ?? [], [report.data]);
-  const displayData = useMemo(() => sortReport(reportData, sortField, sortDirection), [reportData, sortField, sortDirection]);
+  // Locked = finished month under 90%; Unlocked = everything that is not locked (90%+, released or paid)
+  const [lockFilter, setLockFilter] = useState<"all" | "locked" | "unlocked">("all");
+  const displayData = useMemo(
+    () => sortReport(reportData, sortField, sortDirection).filter((row) => lockFilter === "all" || (lockFilter === "locked" ? row.lockState === "locked" : row.lockState !== "locked")),
+    [reportData, sortField, sortDirection, lockFilter]
+  );
+  const lockedCount = useMemo(() => displayData.filter((row) => row.lockState === "locked").length, [displayData]);
+  const [uploading, setUploading] = useState(false);
+  const [upload, setUpload] = useState<{ message: string; results: BulkUploadResult[] } | null>(null);
+
+  const runUpload = async () => {
+    setUploading(true);
+    try {
+      const res = await pickAndUploadSalaries(month);
+      if (!res) return;
+      setUpload(res);
+      if (res.created > 0) void report.reload();
+    } catch (e) {
+      toast.error(errorMessage(e, "Could not read the Excel file. Please use the downloaded template (.xlsx)."));
+    } finally {
+      setUploading(false);
+    }
+  };
   const totals = useMemo(() => reportTotals(displayData), [displayData]);
 
   // While another month loads (or failed to), the rows on hand belong to the previous month: do not show them
@@ -158,6 +181,23 @@ export default function TeacherSalaryReportsScreen() {
           <Button title="Excel" icon="grid" variant="secondary" size="sm" style={{ flexGrow: 1 }} loading={exporting === "xlsx"} disabled={exporting !== null || stale} onPress={() => void runExport("xlsx")} />
           <Button title="CSV" icon="download" variant="secondary" size="sm" style={{ flexGrow: 1 }} loading={exporting === "csv"} disabled={exporting !== null || stale} onPress={() => void runExport("csv")} />
         </ButtonRow>
+        <Select<"all" | "locked" | "unlocked">
+          compact
+          icon="lock"
+          title="Salary lock"
+          value={lockFilter}
+          onChange={setLockFilter}
+          searchable={false}
+          options={[
+            { value: "all", label: "Lock: All" },
+            { value: "locked", label: "Locked" },
+            { value: "unlocked", label: "Unlocked" },
+          ]}
+        />
+        <ButtonRow>
+          <Button title="Upload Template" icon="download" variant="outline" size="sm" style={{ flexGrow: 1 }} disabled={stale} onPress={() => void shareUploadTemplate(reportData, month).catch((e) => toast.error(errorMessage(e)))} />
+          <Button title="Upload Excel" icon="upload" variant="navy" size="sm" style={{ flexGrow: 1 }} loading={uploading} onPress={() => void runUpload()} />
+        </ButtonRow>
       </Card>
 
       {reportData.length > 0 && !stale ? (
@@ -179,7 +219,7 @@ export default function TeacherSalaryReportsScreen() {
 
       {!stale ? (
         <T variant="smallStrong" color="muted">
-          {displayData.length} teacher{displayData.length === 1 ? "" : "s"} · sorted by {sortLabel} ({sortDirection === "asc" ? "lowest first" : "highest first"})
+          {displayData.length} teacher{displayData.length === 1 ? "" : "s"}{lockedCount ? ` · ${lockedCount} locked` : ""} · sorted by {sortLabel} ({sortDirection === "asc" ? "lowest first" : "highest first"})
         </T>
       ) : null}
     </>
@@ -211,6 +251,24 @@ export default function TeacherSalaryReportsScreen() {
       />
 
       <Fab label="Generate Record" onPress={openCreate} />
+
+      <Sheet visible={!!upload} onClose={() => setUpload(null)} title="Bulk upload result" subtitle={upload?.message} full footer={<Button title="Close" variant="secondary" onPress={() => setUpload(null)} block />}>
+        <Col gap={8}>
+          {(upload?.results ?? []).map((r) => (
+            <Card key={`${r.row}-${r.teacherId}`} padding={10} tone={r.success ? "success" : "danger"}>
+              <Row gap={8} justify="space-between">
+                <T variant="smallStrong" style={{ flex: 1 }} numberOfLines={1}>
+                  Row {r.row} · {r.teacherId || "—"}
+                </T>
+                <Badge label={r.month || "—"} tone="neutral" />
+              </Row>
+              <T variant="caption" color={r.success ? "success" : "danger"}>
+                {r.message}
+              </T>
+            </Card>
+          ))}
+        </Col>
+      </Sheet>
 
       <SalaryFormSheet
         visible={formOpen}

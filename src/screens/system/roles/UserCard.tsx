@@ -19,12 +19,13 @@ function UserCardBase({ user, onPress }: { user: UserAccount; onPress: (user: Us
             {user.email}
           </T>
           <T variant="small" color="faint" numberOfLines={1}>
-            {user.phone || "—"}
+            {[user.designation, user.department].filter(Boolean).join(" · ") || user.phone || "—"}
           </T>
         </View>
         <IconButton icon="more-vertical" accessibilityLabel={`Actions for ${user.fullName}`} onPress={() => onPress(user)} />
       </Row>
       <Row gap={8}>
+        {user.employeeId ? <Badge label={user.employeeId} tone="primary" icon="hash" /> : <Badge label="No ID" tone="warning" />}
         <Badge label={user.role} tone="violet" icon="shield" />
         <Badge label={inactive ? "INACTIVE" : "ACTIVE"} tone={inactive ? "danger" : "success"} />
       </Row>

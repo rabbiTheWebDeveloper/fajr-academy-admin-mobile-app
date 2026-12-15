@@ -3,6 +3,7 @@ import { View } from "react-native";
 
 import { academyDateKey, academyMonthKey, formatDate, shiftDateKey, shiftMonthKey } from "@/lib/format";
 import { Button, Chip, DateField, FilterRow, Row, Select, Sheet, T, type Option } from "@/ui";
+import type { DueFollowUpCounts } from "@/screens/students/parts/FollowUpSheets";
 import { STATUS_OPTIONS, byName, currentMonthLabel, formatRoleLabel, isCrmOrSalesUser, monthChoices, type CourseLite, type TeacherLite, type UserLite } from "@/screens/students/parts/shared";
 
 /** The list filters the website keeps in the URL */
@@ -16,6 +17,10 @@ export interface StudentFilters {
   toDate: string;
   /** Only set when another page opens the list for one course (the website's courses page links /students?courseId=) */
   courseId: string;
+  /** General follow-up state: due, overdue, due-today, scheduled, has-followup, no-followup */
+  followUpFilter: string;
+  /** Fee due follow-up state: due, overdue, due-today, pending, resolved, fee-due-unfollowed, fee-due-followed */
+  dueFollowUpFilter: string;
 }
 
 export const defaultFilters = (): StudentFilters => ({
@@ -27,6 +32,8 @@ export const defaultFilters = (): StudentFilters => ({
   fromDate: "",
   toDate: "",
   courseId: "",
+  followUpFilter: "",
+  dueFollowUpFilter: "",
 });
 
 interface Props {
@@ -37,7 +44,30 @@ interface Props {
   courses: CourseLite[];
   showReset: boolean;
   onReset: () => void;
+  /** The due follow-up counts the list reply carries, for the quick chips */
+  dueCounts?: DueFollowUpCounts;
 }
+
+const FOLLOW_UP_OPTIONS: Option[] = [
+  { value: "", label: "All Follow-ups" },
+  { value: "due", label: "Due (Overdue + Today)" },
+  { value: "overdue", label: "Overdue" },
+  { value: "due-today", label: "Due Today" },
+  { value: "scheduled", label: "Scheduled" },
+  { value: "has-followup", label: "Has Follow-up" },
+  { value: "no-followup", label: "No Follow-up" },
+];
+
+const DUE_FOLLOW_UP_OPTIONS: Option[] = [
+  { value: "", label: "All Due Follow-ups" },
+  { value: "due", label: "Due Reminder (Overdue + Today)" },
+  { value: "overdue", label: "Overdue Due Follow-ups" },
+  { value: "due-today", label: "Due Today" },
+  { value: "pending", label: "Pending / Promised" },
+  { value: "resolved", label: "Resolved" },
+  { value: "fee-due-unfollowed", label: "Fee Unpaid · No Due F/U" },
+  { value: "fee-due-followed", label: "Fee Unpaid · Followed Up" },
+];
 
 const PAYMENT_OPTIONS: Option[] = [
   { value: "", label: "All Payments" },
@@ -47,7 +77,7 @@ const PAYMENT_OPTIONS: Option[] = [
 ];
 
 /** Status, month, payment, teacher and CRM pickers in one sideways row, and the created-date range in a sheet */
-export function FilterBar({ filters, onChange, teachers, users, courses, showReset, onReset }: Props) {
+export function FilterBar({ filters, onChange, teachers, users, courses, showReset, onReset, dueCounts }: Props) {
   const [datesOpen, setDatesOpen] = useState(false);
   const current = currentMonthLabel();
 
@@ -101,7 +131,27 @@ export function FilterBar({ filters, onChange, teachers, users, courses, showRes
         <Select compact value={filters.paymentStatus} options={PAYMENT_OPTIONS} onChange={(paymentStatus) => onChange({ paymentStatus })} title="Payment" icon="credit-card" containerStyle={{ minWidth: 150 }} />
         <Select compact value={filters.teacherFilter} options={teacherOptions} onChange={(teacherFilter) => onChange({ teacherFilter })} title="Teacher" icon="user" searchable containerStyle={{ minWidth: 160, maxWidth: 220 }} />
         <Select compact value={filters.crmFilter} options={crmOptions} onChange={(crmFilter) => onChange({ crmFilter })} title="CRM In Charge" icon="briefcase" searchable containerStyle={{ minWidth: 160, maxWidth: 220 }} />
+        <Select compact value={filters.followUpFilter} options={FOLLOW_UP_OPTIONS} onChange={(followUpFilter) => onChange({ followUpFilter })} title="Follow-up" icon="message-square" containerStyle={{ minWidth: 160 }} />
+        <Select compact value={filters.dueFollowUpFilter} options={DUE_FOLLOW_UP_OPTIONS} onChange={(dueFollowUpFilter) => onChange({ dueFollowUpFilter })} title="Due Follow-up" icon="bell" containerStyle={{ minWidth: 170 }} />
         {showReset ? <Chip label="Reset Filters" icon="rotate-ccw" onPress={onReset} /> : null}
+      </FilterRow>
+      <FilterRow>
+        {[
+          { key: "due", label: "All Due", count: dueCounts?.dueCount },
+          { key: "overdue", label: "Overdue", count: dueCounts?.overdueCount },
+          { key: "due-today", label: "Due Today", count: dueCounts?.dueTodayCount },
+          { key: "pending", label: "Pending / Promised", count: dueCounts?.pendingCount },
+          { key: "fee-due-unfollowed", label: `${filters.month} Unpaid · No Due F/U`, count: undefined },
+        ].map((pill) => (
+          <Chip
+            key={pill.key}
+            label={pill.label}
+            icon={pill.key === "due" ? "bell" : undefined}
+            count={pill.count ?? undefined}
+            selected={filters.dueFollowUpFilter === pill.key}
+            onPress={() => onChange({ dueFollowUpFilter: filters.dueFollowUpFilter === pill.key ? "" : pill.key })}
+          />
+        ))}
       </FilterRow>
       {filters.courseId ? (
         <Row>

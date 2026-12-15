@@ -14,6 +14,7 @@ import { ExportProblem, exportStudents, type ExportFormat } from "@/screens/stud
 import { FilterBar, defaultFilters, type StudentFilters } from "@/screens/students/parts/FilterBar";
 import { StudentCard } from "@/screens/students/parts/StudentCard";
 import { canDeleteStudents, currentMonthLabel, useStudentLookups, type Student, type StudentsReply } from "@/screens/students/parts/shared";
+import { StudentDueFollowUpSheet, StudentFollowUpSheet } from "@/screens/students/parts/FollowUpSheets";
 import { deleteStudent, useStudentSheets } from "@/screens/students/parts/useStudentSheets";
 
 const LIMIT = 10;
@@ -38,6 +39,8 @@ function filtersFromParams(params: Params): StudentFilters {
     fromDate: text(params.fromDate),
     toDate: text(params.toDate),
     courseId: text(params.courseId),
+    followUpFilter: text(params.followUpFilter),
+    dueFollowUpFilter: text(params.dueFollowUpFilter),
   };
 }
 
@@ -61,6 +64,8 @@ export default function StudentsScreen() {
   const [page, setPage] = useState(() => Number(text((routeParams ?? NO_PARAMS).page)) || 1);
   const [menuFor, setMenuFor] = useState<Student | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [followUpFor, setFollowUpFor] = useState<Student | null>(null);
+  const [dueFollowUpFor, setDueFollowUpFor] = useState<Student | null>(null);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   // Students whose DELETE is on its way: their card shows a spinner and a second delete of them is ignored
   const [deletingIds, setDeletingIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -136,7 +141,7 @@ export default function StudentsScreen() {
   }, []);
 
   const currentMonth = currentMonthLabel();
-  const hasActiveFilters = !!(search || filters.status || (filters.month && filters.month !== currentMonth) || filters.paymentStatus || filters.teacherFilter || filters.crmFilter || filters.fromDate || filters.toDate || filters.courseId || page > 1);
+  const hasActiveFilters = !!(search || filters.status || (filters.month && filters.month !== currentMonth) || filters.paymentStatus || filters.teacherFilter || filters.crmFilter || filters.fromDate || filters.toDate || filters.courseId || filters.followUpFilter || filters.dueFollowUpFilter || page > 1);
 
   const resetFilters = useCallback(() => {
     setSearch("");
@@ -187,18 +192,21 @@ export default function StudentsScreen() {
   const openMenu = useCallback((student: Student) => setMenuFor(student), []);
   const renderItem = useCallback(
     ({ item, index }: { item: Student; index: number }) => (
-      <StudentCard student={item} serial={(page - 1) * LIMIT + index + 1} month={filters.month} deleting={deletingIds.has(item._id)} onPress={openMenu} />
+      <StudentCard student={item} serial={(page - 1) * LIMIT + index + 1} month={filters.month} deleting={deletingIds.has(item._id)} onPress={openMenu} onFollowUp={setFollowUpFor} onDueFollowUp={setDueFollowUpFor} />
     ),
     [page, filters.month, deletingIds, openMenu]
   );
 
   const canUpdate = can("student-crm", "update");
+  const canFollowUp = canUpdate || can("student-crm", "create");
   const actions: ActionItem[] = menuFor
     ? [
         { key: "view", label: "View Details", icon: "eye", onPress: () => nav.go("StudentsDetail", { id: menuFor._id }) },
         { key: "schedule", label: "Update Schedule / Teacher", icon: "calendar", hidden: !canUpdate, onPress: () => sheets.open("schedule", menuFor) },
         { key: "edit", label: "Edit Student", icon: "edit-2", hidden: !canUpdate, onPress: () => sheets.open("edit", menuFor) },
         { key: "password", label: "Change Password", icon: "key", hidden: !canUpdate, onPress: () => sheets.open("password", menuFor) },
+        { key: "followup", label: "Student Follow-up", icon: "message-square", onPress: () => setFollowUpFor(menuFor) },
+        { key: "duefollowup", label: "Due Follow-up", icon: "bell", onPress: () => setDueFollowUpFor(menuFor) },
         { key: "history", label: "Teacher Assignment History", icon: "clock", onPress: () => sheets.open("history", menuFor) },
         { key: "payments", label: "Payment History", icon: "dollar-sign", onPress: () => sheets.open("payments", menuFor) },
         {
@@ -237,7 +245,7 @@ export default function StudentsScreen() {
         onChangeText={setSearch}
         placeholder="Search name, ID, phone, date, email, teacher, CRM"
       />
-      <FilterBar filters={filters} onChange={changeFilters} teachers={lookups.teachers} users={lookups.users} courses={lookups.courses} showReset={hasActiveFilters} onReset={resetFilters} />
+      <FilterBar filters={filters} onChange={changeFilters} teachers={lookups.teachers} users={lookups.users} courses={lookups.courses} showReset={hasActiveFilters} onReset={resetFilters} dueCounts={data?.dueFollowUpCounts} />
     </View>
   );
 
@@ -294,6 +302,8 @@ export default function StudentsScreen() {
         ]}
       />
       {sheets.element}
+      <StudentFollowUpSheet student={followUpFor} canEdit={canFollowUp} onClose={() => setFollowUpFor(null)} onChanged={() => void reload()} />
+      <StudentDueFollowUpSheet student={dueFollowUpFor} targetMonth={filters.month} canEdit={canFollowUp} onClose={() => setDueFollowUpFor(null)} onChanged={() => void reload()} />
     </>
   );
 }

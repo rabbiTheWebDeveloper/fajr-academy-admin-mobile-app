@@ -6,7 +6,7 @@ import { api, errorMessage } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { ReadOnlyNotice, usePermissions } from "@/auth/PermissionContext";
 import { useDebounced, useFetch } from "@/lib/hooks";
-import { academyDateKey, shiftDateKey, shiftMonthKey } from "@/lib/format";
+import { academyDateKey, academyMonthKey, shiftDateKey, shiftMonthKey } from "@/lib/format";
 import { useNav } from "@/navigation/nav";
 import {
   ActionMenu,
@@ -38,6 +38,7 @@ import { MODULE, STATUS_OPTIONS, VERSIONS, isIdCardAuthorized } from "@/screens/
 import { exportTeachers, type ExportFormat } from "@/screens/teachers/parts/list-export";
 import { shareTeacherPortfolio, shareTeachersBooklet, shareTeachersZip } from "@/screens/teachers/parts/portfolio-share";
 import { TeacherCard } from "@/screens/teachers/parts/TeacherCard";
+import { TeacherFinancialCards, type TeacherSummaryScope } from "@/screens/teachers/parts/TeacherFinancialCards";
 import { PasswordSheet, PaymentInfoSheet, QuickSalarySheet } from "@/screens/teachers/parts/TeacherSheets";
 import type { CategoriesReply, Teacher, TeachersReply } from "@/screens/teachers/parts/types";
 
@@ -117,6 +118,10 @@ export default function TeachersScreen() {
   const canUpdate = can(MODULE, "update");
   const canDelete = can(MODULE, "delete");
   const canIdCard = isIdCardAuthorized(user);
+  // The website shows the fee & earnings cards to admins and super admins only
+  const isAdminOrSuperAdmin = user?.role === "admin" || user?.role === "super-admin";
+  const [salaryMonth, setSalaryMonth] = useState(() => academyMonthKey());
+  const [salaryScope, setSalaryScope] = useState<TeacherSummaryScope>("month-active");
   const safe = useSafeAreaInsets();
   const inTabs = useInTabs();
 
@@ -147,7 +152,12 @@ export default function TeachersScreen() {
     [q, filters]
   );
 
-  const { data, loading, error, refreshing, refresh, reload, retry } = useFetch<TeachersReply>("/api/teachers", { ...filterParams, page, limit: LIMIT });
+  const { data, loading, error, refreshing, refresh, reload, retry } = useFetch<TeachersReply>("/api/teachers", {
+    ...filterParams,
+    page,
+    limit: LIMIT,
+    ...(isAdminOrSuperAdmin ? { financialSummary: "true", salaryMonth, salaryScope } : {}),
+  });
   const categories = useFetch<CategoriesReply>("/api/teachers/category", undefined, { refetchOnFocus: false });
 
   const [menuFor, setMenuFor] = useState<Teacher | null>(null);
@@ -305,6 +315,17 @@ export default function TeachersScreen() {
         <ReadOnlyNotice module={MODULE} featureName="Teacher Management" />
 
         <SearchBar value={search} onChangeText={setSearch} placeholder="Search by name, ID, email..." />
+
+        {isAdminOrSuperAdmin && data ? (
+          <TeacherFinancialCards
+            summary={data.financialSummary}
+            month={salaryMonth}
+            scope={salaryScope}
+            onMonthChange={setSalaryMonth}
+            onScopeChange={setSalaryScope}
+            hasActiveFilters={hasActiveFilters}
+          />
+        ) : null}
 
         <FilterRow>
           <Select compact value={filters.version} options={VERSION_OPTIONS} onChange={(v) => setFilter("version", v)} title="Version" containerStyle={{ minWidth: 130 }} />

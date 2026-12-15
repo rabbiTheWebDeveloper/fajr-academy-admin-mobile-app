@@ -289,6 +289,7 @@ export default function LeadsScreen() {
             onSearchText={setSearchText}
             onClear={clearFilters}
             agents={agents}
+            countries={data?.countryCounts}
             counts={data ? { sources: sourceCounts, shown: leads.length, total } : null}
           />
         </>
