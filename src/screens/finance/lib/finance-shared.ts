@@ -61,6 +61,11 @@ export interface PaymentStudent {
   course?: string | { _id: string; title?: string } | null;
   monthlyFee?: number;
   teacherInfo?: { name: string; avatar: string };
+  /** The office's own reference for the student (the "ERP ID") */
+  administrativeId?: string;
+  monthlyDue?: number;
+  status?: string;
+  isActive?: boolean;
 }
 
 export interface Payment {
@@ -74,6 +79,15 @@ export interface Payment {
   type?: string;
   status: string;
   paymentMethod?: string;
+  /** The named method ("FAJR Bkash") and its ID, when one was chosen */
+  paymentMethodRef?: string | null;
+  paymentMethodName?: string;
+  /** The payer's bKash / Nagad / bank reference */
+  trxId?: string;
+  remarks?: string;
+  /** Shared by the records of one payment that covers several months */
+  batchId?: string | null;
+  paymentDate?: string | null;
   paymentMethodDetails?: string;
   notes?: string;
   month?: string;
@@ -229,3 +243,74 @@ export const collectionRate = (summary: FinanceSummary) => {
   const billed = summary.statuses.completed.amount + summary.statuses.pending.amount;
   return billed > 0 ? Math.round((summary.statuses.completed.amount / billed) * 100) : 0;
 };
+
+/* ───────── Added with the website's newer payment form ───────── */
+
+/** How a payment was paid: the named method when one was chosen ("FAJR Bkash"), otherwise the general kind */
+export const paymentMethodText = (payment: { paymentMethod?: string; paymentMethodName?: string }) => payment.paymentMethodName || methodLabel(payment.paymentMethod);
+
+/** A named payment method a super admin created ("FAJR Bkash"), as GET /api/finance/payment-methods returns it */
+export interface PaymentMethodOption {
+  _id: string;
+  name: string;
+  category: PaymentMethod;
+  accountNumber?: string;
+  isActive: boolean;
+}
+
+/** The three student statuses the payment form can set; "paused" and "discontinued" are older spellings of two of them */
+export const STUDENT_STATUS_CHOICES = ["active", "pause", "discontinue"] as const;
+export type StudentStatusChoice = (typeof STUDENT_STATUS_CHOICES)[number];
+export const STUDENT_STATUS_CHOICE_LABELS: Record<StudentStatusChoice, string> = { active: "Active", pause: "Pause", discontinue: "Discontinue" };
+
+/** Which of the three a stored student status is, or "" for any other status (inactive, completed, ...) */
+export function studentStatusChoice(status?: string | null): StudentStatusChoice | "" {
+  if (status === "active") return "active";
+  if (status === "pause" || status === "paused") return "pause";
+  if (status === "discontinue" || status === "discontinued") return "discontinue";
+  return "";
+}
+
+/** A completed payment switches such a student back to Active (unless the form says otherwise) */
+export const isDormantStudent = (student?: { status?: string; isActive?: boolean } | null) => Boolean(student) && (student?.status === "inactive" || student?.isActive === false);
+
+/**
+ * How one amount paid for several months is divided, one part per month in order. With a monthly fee each month is
+ * filled up to the fee before the next one starts and the last month takes whatever is left; without one the amount
+ * is shared equally. A part of 0 means the amount does not reach that month.
+ */
+export function splitAcrossMonths(total: number, count: number, monthlyFee = 0): number[] {
+  if (count <= 1) return [total];
+  const paisa = Math.round(total * 100);
+  const fee = Math.round(monthlyFee * 100);
+  const parts: number[] = [];
+  let left = paisa;
+  const equalShare = Math.floor(paisa / count);
+  for (let i = 0; i < count; i++) {
+    const part = i === count - 1 ? left : fee > 0 ? Math.min(fee, left) : equalShare;
+    parts.push(part);
+    left -= part;
+  }
+  return parts.map((part) => part / 100);
+}
+
+/** The academy-time day of a moment as "YYYY-MM-DD" (today when nothing is given); "" for a bad date */
+export function academyDay(value?: string | Date | null): string {
+  const date = value ? new Date(value) : new Date();
+  return Number.isNaN(date.getTime()) ? "" : new Date(date.getTime() + 6 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** "November 2026" → sort key 202610, for keeping chosen months in calendar order */
+export function billingMonthOrder(month: string): number {
+  const key = monthKeyFromName(month);
+  if (!key) return 0;
+  const [y, m] = key.split("-").map(Number);
+  return y * 12 + (m - 1);
+}
+
+/** A month the student already has a payment for (GET /api/payments?monthsOnly=true&studentId=) */
+export interface BilledMonthInfo {
+  month: string;
+  status?: string;
+  amount?: number;
+}

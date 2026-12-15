@@ -4,6 +4,7 @@ import { api } from "@/api/client";
 import type { SessionUser } from "@/api/session";
 import { MONTH_NAMES, academyClock, academyMonthKey, formatMonthKey, shiftMonthKey, titleCase } from "@/lib/format";
 import type { Tone } from "@/theme/palette";
+import type { DueFollowUpCounts, DueFollowUpSummary, FollowUpSummary } from "@/screens/students/parts/FollowUpSheets";
 
 /**
  * Records, constants and small helpers shared by the Students screens.
@@ -78,6 +79,10 @@ export interface Student {
   teacherHistory?: unknown[];
   certificateApproved?: boolean;
   certificateApprovedAt?: string | null;
+  /** General CRM follow-up history in short (the list adds it) */
+  followUpSummary?: FollowUpSummary | null;
+  /** Fee due follow-ups in short (the list adds it) */
+  dueFollowUpSummary?: DueFollowUpSummary | null;
 }
 
 export interface StudentsReply {
@@ -87,6 +92,7 @@ export interface StudentsReply {
   total?: number;
   page?: number;
   totalPages?: number;
+  dueFollowUpCounts?: DueFollowUpCounts;
 }
 
 export interface StudentReply {

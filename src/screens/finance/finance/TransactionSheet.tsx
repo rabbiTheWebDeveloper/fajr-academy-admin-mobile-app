@@ -6,7 +6,7 @@ import { copyText } from "@/lib/device";
 import { useTheme } from "@/theme/ThemeContext";
 import { Avatar, Banner, Button, ButtonRow, Card, Chip, Divider, InfoGrid, Input, Row, Sheet, T, confirmAsync } from "@/ui";
 import { PaymentStatusBadge, UserStamp } from "@/screens/finance/finance/parts";
-import { PAYMENT_STATUSES, STATUS_LABELS, formatDate, formatDateTime, formatTaka, methodLabel, typeLabel, type Payment } from "@/screens/finance/lib/finance-shared";
+import { PAYMENT_STATUSES, STATUS_LABELS, formatDate, formatDateTime, formatTaka, paymentMethodText, typeLabel, type Payment } from "@/screens/finance/lib/finance-shared";
 import { updatePayment } from "@/screens/finance/lib/payment-api";
 
 type Busy = "status" | "mr" | "delete" | "download" | "print" | null;
@@ -145,10 +145,12 @@ export default function TransactionSheet({ payment, visible, onClose, onEdit, on
           { label: "Type", value: typeLabel(payment.type) },
           { label: "Billing month", value: payment.month || "—" },
           { label: "Created", value: formatDate(payment.createdAt) },
-          { label: "Paid on", value: formatDate(payment.paidAt) },
+          { label: "Paid on", value: formatDate(payment.paymentDate || payment.paidAt) },
           { label: "Due date", value: formatDate(payment.dueDate) },
           { label: "Receipt", value: payment.print ? "Printed" : "Not printed" },
-          { label: "Method", value: [methodLabel(payment.paymentMethod), payment.paymentMethodDetails].filter(Boolean).join(" · "), full: true },
+          { label: "Method", value: [paymentMethodText(payment), payment.paymentMethodDetails].filter(Boolean).join(" · "), full: true },
+          { label: "TRX ID", value: payment.trxId || "—", mono: true },
+          { label: "Remarks", value: payment.remarks || "—", full: true },
           { label: "Transaction ID", value: payment.transactionId || "—", mono: true },
           { label: "Invoice ID", value: payment.invoiceId || "—", mono: true },
         ]}

@@ -6,6 +6,10 @@ import { formatDate } from "@/lib/format";
 import { shareCsv, sharePdfTable, shareXlsx, type Cell } from "@/lib/export";
 import { formatBdt } from "@/screens/teacher-pay/lib/money";
 import type { SalaryReportRow } from "@/screens/teacher-pay/lib/types";
+import { salaryLockLabel } from "@/screens/teacher-pay/parts/SalaryLockBadge";
+
+const classPercentLabel = (row: SalaryReportRow) => (row.classPercentage == null ? "—" : `${row.classPercentage}% (${row.countedClasses ?? 0}/${row.routineClasses ?? 0})`);
+const lockLabel = (row: SalaryReportRow) => (row.lockState ? salaryLockLabel(row.lockState) : "");
 
 /** The columns the website's table header lets you sort by */
 export type SortField = "serial" | "teacherName" | "totalClasses" | "totalStudents" | "studentPaidCount" | "studentPaymentCompleted" | "studentPaymentDue" | "calculatedTotalSalary";
@@ -58,7 +62,7 @@ export function reportTotals(displayData: SalaryReportRow[]): ReportTotals {
   };
 }
 
-/** "Teacher_Salary_Report_2026-11.pdf": landscape, 14 columns and a totals row */
+/** "Teacher_Salary_Report_2026-11.pdf": landscape, 16 columns and a totals row */
 export function shareReportPdf(displayData: SalaryReportRow[], totals: ReportTotals, month: string): Promise<void> {
   const center = "center" as const;
   return sharePdfTable({
@@ -77,6 +81,8 @@ export function shareReportPdf(displayData: SalaryReportRow[], totals: ReportTot
       { header: "Salary Type", align: center },
       { header: "Base", align: center },
       { header: "Total Salary", align: center },
+      { header: "Class %", align: center },
+      { header: "Lock", align: center },
       { header: "Att. %", align: center },
       { header: "Performance", align: center },
     ],
@@ -93,6 +99,8 @@ export function shareReportPdf(displayData: SalaryReportRow[], totals: ReportTot
       row.salaryType,
       formatBdt(row.baseSalary),
       formatBdt(row.calculatedTotalSalary),
+      classPercentLabel(row),
+      lockLabel(row),
       `${row.attendancePercentage}%`,
       row.overallPerformance,
     ]),
@@ -109,6 +117,8 @@ export function shareReportPdf(displayData: SalaryReportRow[], totals: ReportTot
       "",
       formatBdt(totals.totalBaseSalarySum),
       formatBdt(totals.totalCalculatedSalarySum),
+      "",
+      "",
       "",
       "",
     ],
@@ -131,6 +141,9 @@ const EXCEL_HEADERS = [
   "Salary Type",
   "Base Salary",
   "Total Salary",
+  "Class %",
+  "Classes Done / Routine",
+  "Lock",
   "Attendance %",
   "Overall Performance",
 ];
@@ -150,6 +163,9 @@ function excelRows(displayData: SalaryReportRow[]): Cell[][] {
     row.salaryType,
     row.baseSalary,
     row.calculatedTotalSalary,
+    row.classPercentage ?? "",
+    `${row.countedClasses ?? 0} / ${row.routineClasses ?? 0}`,
+    lockLabel(row),
     row.attendancePercentage,
     row.overallPerformance,
   ]);

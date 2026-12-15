@@ -1,5 +1,5 @@
 /**
- * Universal Permissions & Granular CRUD Management for Fajr Academy ERP
+ * Universal Permissions & Granular CRUD Management for Fajr Academy App
  */
 
 export type CrudAction = "read" | "create" | "update" | "delete";
@@ -16,6 +16,7 @@ export interface PermissionModule {
   label: string;
   group: string;
   description?: string;
+  superAdminOnlyActions?: CrudAction[];
 }
 
 export const PERMISSION_MODULES: PermissionModule[] = [
@@ -32,11 +33,11 @@ export const PERMISSION_MODULES: PermissionModule[] = [
 
   // Teacher Management
   { id: "teacher-management",   label: "Teacher List & Directory", group: "Teacher Management", description: "Teacher profiles, verification, credentials" },
+  { id: "teacher-classes",      label: "Teacher Class List",       group: "Teacher Management", description: "Read: view & filter teacher class sessions. Create: add class sessions. Update: edit status, attendance & schedule. Delete: Super Admin only", superAdminOnlyActions: ["delete"] },
   { id: "teacher-schedule",     label: "Teacher Schedule",         group: "Teacher Management", description: "Class schedules, shift planning, timetables" },
   { id: "teacher-category",     label: "Teacher Categories",       group: "Teacher Management", description: "Departments, specialties, salary grades" },
   { id: "teacher-salaries",     label: "Teacher Salaries",         group: "Teacher Management", description: "Base salary rates, deductions, bonuses" },
   { id: "teacher-payment-info", label: "Teacher Payment Info",     group: "Teacher Management", description: "Bank and mobile banking disbursement details" },
-  { id: "teacher-classes",       label: "Teacher Class List",       group: "Teacher Management", description: "All class sessions: edit status, attendance, delete" },
   { id: "teacher-gems",         label: "Gems & Badges",            group: "Teacher Management", description: "Reward points, star ratings, recognition" },
 
   // Staff Management
@@ -56,7 +57,7 @@ export const PERMISSION_MODULES: PermissionModule[] = [
   { id: "female-photos",        label: "Female Teacher & Student Photos", group: "Privacy", description: "Read: see the photos of female teachers and students in lists, profiles and HR pages. Without it their photos are hidden and initials are shown instead" },
 
   // TOT Quiz
-  { id: "tot-management",       label: "TOT Quiz Management",      group: "TOT Quiz",           description: "Read: see candidates, merit list and question bank. Update: publish or hide results. Delete: remove an attempt" },
+  { id: "tot-management",       label: "TOT Quiz Management",      group: "TOT Quiz",           description: "Read: see candidates, merit list and question bank. Create: add batches and question sets. Update: edit batches, exam time and questions, publish or hide results. Delete: remove an attempt, batch or question set" },
 
   // Academic & Courses
   { id: "course-management",    label: "Course Management",        group: "Courses & Classes",  description: "Courses, curriculums, pricing, syllabi" },
@@ -65,10 +66,9 @@ export const PERMISSION_MODULES: PermissionModule[] = [
 
   // Finance & Payroll
   { id: "finance-billing",      label: "Finance & Invoicing",      group: "Finance & Billing",  description: "Revenue records, tuition fee invoices" },
+  { id: "online-payment",       label: "Online Payment Gateway",   group: "Finance & Billing",  description: "Read: inspect SSLCommerz collections, gateway audit logs, and print vouchers. Delete: remove test transactions" },
   { id: "salary-report",        label: "Monthly Salary Report",    group: "Finance & Billing",  description: "Monthly payroll breakdown and export sheets" },
   { id: "salary-management",    label: "Salary Processing",        group: "Finance & Billing",  description: "Direct salary disbursement approvals" },
-
-  { id: "online-payment",        label: "Online Payments",          group: "Finance & Billing",  description: "SSLCommerz online payment transactions" },
 
   // Accounts (the PIN lock itself is managed by super admins only)
   { id: "accounts-dashboard",   label: "Accounts Dashboard",       group: "Accounts",           description: "Cash flow charts, KPIs and comparisons" },
@@ -85,6 +85,7 @@ export const PERMISSION_MODULES: PermissionModule[] = [
   // System & Administration
   { id: "roles-permissions",    label: "Role & Permission Admin",  group: "System & Administration", description: "Manage roles, CRUD access rights, admin users" },
   { id: "email-management",     label: "Email & Broadcasts",       group: "System & Administration", description: "Bulk announcements, system email templates" },
+  { id: "email-marketing",      label: "Email Marketing & Outreach", group: "System & Administration", description: "Read: view sent emails, replies & contacts. Create: send emails, reply to threads & add/import contacts. Update: edit contacts. Delete: delete contacts & threads (/email-markating)" },
   { id: "bulk-sms",             label: "Bulk SMS / SMS Gateway",   group: "System & Administration", description: "Send SMS campaigns to teachers or any number through paired gateway phones (/sms)" },
   { id: "settings",             label: "System Settings",          group: "System & Administration", description: "Platform configuration and ID card settings" },
   { id: "system-health",        label: "System Health & Status",   group: "System & Administration", description: "Server telemetry, database connection status" },
@@ -107,6 +108,12 @@ export function getModuleAliases(moduleId: string): string[] {
   if (moduleId === "sms" || moduleId === "bulk-sms") {
     return ["bulk-sms", "sms"];
   }
+  if (moduleId === "email-marketing" || moduleId === "email-markating") {
+    return ["email-marketing", "email-markating"];
+  }
+  if (moduleId === "online-payment" || moduleId === "online-payments") {
+    return ["online-payment", "online-payments", "finance-billing", "finance"];
+  }
   return [moduleId];
 }
 
@@ -120,6 +127,11 @@ export function hasModuleAction(
 ): boolean {
   if (!permissions) return false;
   if (permissions.includes("*")) return true;
+
+  const modDef = PERMISSION_MODULES.find((m) => m.id === moduleId);
+  if (modDef?.superAdminOnlyActions?.includes(action)) {
+    return false;
+  }
 
   const candidateModules = getModuleAliases(moduleId);
 
@@ -164,24 +176,30 @@ export function getModulePermissionSummary(
   moduleId: string
 ): ModulePermissionSummary {
   const perms = permissions || [];
+  const modDef = PERMISSION_MODULES.find((m) => m.id === moduleId);
+  const superOnly = modDef?.superAdminOnlyActions || [];
+
   if (perms.includes("*")) {
+    const hasCreate = !superOnly.includes("create");
+    const hasUpdate = !superOnly.includes("update");
+    const hasDelete = !superOnly.includes("delete");
     return {
       hasRead: true,
-      hasCreate: true,
-      hasUpdate: true,
-      hasDelete: true,
+      hasCreate,
+      hasUpdate,
+      hasDelete,
       isFull: true,
       isReadOnly: false,
       hasAny: true,
-      actionCount: 4,
+      actionCount: [true, hasCreate, hasUpdate, hasDelete].filter(Boolean).length,
     };
   }
 
   const candidateModules = getModuleAliases(moduleId);
 
-  const hasCreate = candidateModules.some((mid) => perms.includes(`${mid}:create`));
-  const hasUpdate = candidateModules.some((mid) => perms.includes(`${mid}:update`));
-  const hasDelete = candidateModules.some((mid) => perms.includes(`${mid}:delete`));
+  const hasCreate = !superOnly.includes("create") && candidateModules.some((mid) => perms.includes(`${mid}:create`));
+  const hasUpdate = !superOnly.includes("update") && candidateModules.some((mid) => perms.includes(`${mid}:update`));
+  const hasDelete = !superOnly.includes("delete") && candidateModules.some((mid) => perms.includes(`${mid}:delete`));
   const hasRead =
     candidateModules.some(
       (mid) =>
@@ -193,7 +211,11 @@ export function getModulePermissionSummary(
     hasDelete;
 
   const count = [hasRead, hasCreate, hasUpdate, hasDelete].filter(Boolean).length;
-  const isFull = hasRead && hasCreate && hasUpdate && hasDelete;
+  const isFull =
+    hasRead &&
+    (superOnly.includes("create") || hasCreate) &&
+    (superOnly.includes("update") || hasUpdate) &&
+    (superOnly.includes("delete") || hasDelete);
   const isReadOnly = hasRead && !hasCreate && !hasUpdate && !hasDelete;
 
   return {

@@ -1,9 +1,10 @@
-// Copied from the website's src/lib/lead-filters.ts (only the import path differs). Keep the two in step:
+// Copied from the website's src/lib/lead-filters.ts (only the import paths differ). Keep the two in step:
 // the server checks every filter against the same whitelist, so a field or operator missing here is refused there.
 // The lead list's custom filters. A filter is a small, validated condition ({ field, op, value }); the UI
 // builds them, the API re-validates what it receives and turns each into a MongoDB clause. Nothing the
 // client sends is ever used as a query operator, only picked from the whitelists below.
 import { LEAD_SOURCES, LEAD_STATUSES } from "@/screens/leads/lib/lead-config";
+import { countryName, filterValueToCode } from "@/screens/leads/lib/lead-country";
 
 export type FilterField =
   | "source"
@@ -36,7 +37,7 @@ export type FilterOp =
   | "overdue";
 
 /** What the user has to fill in for an operator. */
-export type FilterValueKind = "options" | "agents" | "text" | "count" | "days" | "none";
+export type FilterValueKind = "options" | "agents" | "countries" | "text" | "count" | "days" | "none";
 
 export interface FilterOpDef {
   op: FilterOp;
@@ -59,6 +60,8 @@ export interface FilterCondition {
 
 /** In the agent filters this stands for "nobody": no CRM in-charge, or a lead added by the system. */
 export const UNASSIGNED = "unassigned";
+/** In the country multi-select filter this stands for leads with no country saved. */
+export const NO_COUNTRY = "__none__";
 
 export const MAX_CONDITIONS = 12;
 const MAX_LIST_VALUES = 60;
@@ -83,6 +86,8 @@ export const FILTER_FIELDS: readonly FilterFieldDef[] = [
     label: "Country",
     hint: "Where the family lives",
     ops: [
+      { op: "in", label: "is any of", value: "countries" },
+      { op: "nin", label: "is none of", value: "countries" },
       { op: "contains", label: "contains", value: "text" },
       { op: "empty", label: "is empty", value: "none" },
       { op: "notEmpty", label: "is filled in", value: "none" },
@@ -152,7 +157,7 @@ export function newCondition(field: FilterField): FilterCondition {
 
 /** The empty value a builder row starts with for a kind of operator. */
 export function defaultFilterValue(kind: FilterValueKind): FilterCondition["value"] {
-  if (kind === "options" || kind === "agents") return [];
+  if (kind === "options" || kind === "agents" || kind === "countries") return [];
   if (kind === "text") return "";
   return undefined;
 }
@@ -165,6 +170,22 @@ function normalizeValue(field: FilterField, kind: FilterValueKind, raw: unknown)
   switch (kind) {
     case "none":
       return { ok: true };
+    case "countries": {
+      if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_LIST_VALUES) {
+        return { ok: false, message: `Pick at least one value for "${FILTER_FIELD_MAP[field].label}".` };
+      }
+      const unique = new Map<string, string>();
+      for (const item of raw) {
+        if (typeof item !== "string") return { ok: false, message: "Country values must be text." };
+        const trimmed = item.trim();
+        if (!trimmed || trimmed.length > MAX_TEXT_LENGTH) {
+          return { ok: false, message: "Each country must be non-empty text." };
+        }
+        const key = trimmed.toLowerCase();
+        if (!unique.has(key)) unique.set(key, trimmed);
+      }
+      return { ok: true, value: [...unique.values()] };
+    }
     case "options":
     case "agents": {
       if (!Array.isArray(raw) || raw.length === 0 || raw.length > MAX_LIST_VALUES) {
@@ -285,12 +306,19 @@ export function conditionToQuery(condition: FilterCondition, options: QueryOptio
       return agentClause("leadAddedBy", condition.op, list, toId);
 
     case "country": {
+      // Matches the lead's country code (typed country, else the phone number's country). Older saved filters hold
+      // names ("Bangladesh"); those are turned into codes. "No country" is a lead whose country is not known.
+      if (condition.op === "in" || condition.op === "nin") {
+        const codes: (string | null)[] = list.map((item) => (item === NO_COUNTRY ? null : filterValueToCode(item)));
+        if (codes.length === 0) return null;
+        return { countryCode: condition.op === "nin" ? { $nin: codes } : { $in: codes } };
+      }
       if (condition.op === "contains") {
         const text = String(condition.value ?? "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
         return { country: { $regex: text, $options: "i" } };
       }
-      // $in/$nin with null also covers leads saved before the field existed
-      return condition.op === "empty" ? { country: { $in: ["", null] } } : { country: { $nin: ["", null] } };
+      // "Empty" means the country is not known at all (nothing typed and no recognisable phone number)
+      return condition.op === "empty" ? { countryCode: null } : { countryCode: { $ne: null } };
     }
 
     case "followUps": {
@@ -348,7 +376,11 @@ export function describeCondition(condition: FilterCondition, labels: DescribeLa
           ? "System"
           : "Unassigned"
         : labels.agent(value)
-      : labels.option(condition.field, value)
+      : condition.field === "country"
+        ? value === NO_COUNTRY
+          ? "No country"
+          : countryName(filterValueToCode(value))
+        : labels.option(condition.field, value)
   );
 
   switch (condition.op) {
@@ -359,9 +391,9 @@ export function describeCondition(condition: FilterCondition, labels: DescribeLa
     case "contains":
       return `Country contains "${condition.value}"`;
     case "empty":
-      return "Country is empty";
+      return "Country is unknown";
     case "notEmpty":
-      return "Country is filled in";
+      return "Country is known";
     case "eq":
       return `Follow-ups = ${condition.value}`;
     case "gte":

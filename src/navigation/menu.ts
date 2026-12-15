@@ -112,6 +112,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { route: "CeoRequests", label: "CEO Requests", mIcon: "crown", permission: "ceo-requests" },
       { route: "Notices", label: "Global Notices", icon: "bell", permission: "notice-board", keywords: "announcements" },
       { route: "Emails", label: "Email Management", icon: "mail", permission: "email-management", keywords: "broadcast" },
+      { route: "EmailMarketing", label: "Email Marketing", icon: "send", permission: "email-marketing", keywords: "outreach b2b companies campaign replies inbox contacts" },
       { route: "Sms", label: "Bulk SMS", icon: "message-circle", permission: "bulk-sms", keywords: "sms gateway campaign" },
     ],
   },

@@ -6,6 +6,7 @@ import { formatMoney, titleCase } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeContext";
 import { radius, type Tone } from "@/theme/palette";
 import { Avatar, Badge, Button, Card, Divider, IconButton, Row, T } from "@/ui";
+import { SalaryLockBadge } from "@/screens/teacher-pay/parts/SalaryLockBadge";
 import { whatsappNumber } from "@/screens/teacher-pay/lib/money";
 import type { SalaryReportRow } from "@/screens/teacher-pay/lib/types";
 
@@ -62,7 +63,13 @@ function ReportRowCard({ row, onGenerate }: ReportRowCardProps) {
           <Row gap={6} wrap style={{ marginTop: 4 }}>
             <Badge label={titleCase(row.salaryType)} tone="violet" style={{ maxWidth: 170 }} />
             <Badge label={row.overallPerformance} tone={PERFORMANCE_TONE[row.overallPerformance] ?? "neutral"} />
+            {row.lockState ? <SalaryLockBadge state={row.lockState} classPercentage={row.classPercentage ?? null} /> : null}
           </Row>
+          {row.classPercentage !== undefined ? (
+            <T variant="caption" color={row.classPercentage === null ? "faint" : row.classPercentage < 90 ? "danger" : "success"}>
+              Class %: {row.classPercentage === null ? "—" : `${row.classPercentage}% (${row.countedClasses ?? 0}/${row.routineClasses ?? 0})`}
+            </T>
+          ) : null}
         </View>
         {row.isGenerated ? (
           <Badge label="Done" tone="success" icon="check-circle" />

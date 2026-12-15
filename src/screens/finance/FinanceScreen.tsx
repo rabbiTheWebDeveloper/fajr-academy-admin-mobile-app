@@ -341,13 +341,13 @@ export default function FinanceScreen() {
         visible={!!formTarget}
         payment={formTarget === "new" ? null : (formTarget ?? lastForm.current)}
         onClose={() => setFormTarget(null)}
-        onSaved={(payment, created) => {
+        onSaved={(payment, created, count) => {
           setFormTarget(null);
           // Back to the details of the edited payment (read back through the photo rule by the form); a new one just
           // appears in the list
           setSelected(created ? null : (payment ?? null));
           reloadAll();
-          toast.success(created ? `Payment recorded${payment?.transactionId ? ` (${payment.transactionId})` : ""}` : "Payment updated");
+          toast.success(created ? (count && count > 1 ? `${count} monthly payments recorded` : `Payment recorded${payment?.transactionId ? ` (${payment.transactionId})` : ""}`) : "Payment updated");
         }}
       />
 

@@ -35,6 +35,7 @@ export default function TeacherSalariesScreen() {
 
   const [monthFilter, setMonthFilter] = useState(previousMonthKey);
   const [search, setSearch] = useState("");
+  const [lockFilter, setLockFilter] = useState<"all" | "locked" | "unlocked">("all");
   const [formState, setFormState] = useState<FormState | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -53,9 +54,10 @@ export default function TeacherSalariesScreen() {
     return salaries.filter((s) => {
       const matchesMonth = monthFilter === "all" || s.month === monthFilter;
       const matchesSearch = !search || s.teacher?.fullName?.toLowerCase().includes(q) || s.teacher?.teacherId?.toLowerCase().includes(q);
-      return matchesMonth && matchesSearch;
+      const matchesLock = lockFilter === "all" || (lockFilter === "locked" ? Boolean(s.locked) : !s.locked);
+      return matchesMonth && matchesSearch && matchesLock;
     });
-  }, [salaries, monthFilter, search]);
+  }, [salaries, monthFilter, search, lockFilter]);
 
   const monthOptions = useMemo<Option[]>(() => {
     // The chosen month stays in the list even after its last record is deleted, so the picker never falls back to its placeholder
@@ -156,6 +158,23 @@ export default function TeacherSalariesScreen() {
     }
   };
 
+  /** The Teachers Development Department clears the class-percentage lock so the teacher's lock notice goes away */
+  const releaseLock = async (salary: TeacherSalaryRecord) => {
+    const ok = await confirmAsync({ title: "Release salary lock?", message: "Release the class-percentage lock on this salary? The teacher's lock notice will disappear.", confirmText: "Release Lock" });
+    if (!ok) return;
+    setSubmitting(true);
+    try {
+      const reply = await api.patch<SalaryMutationReply>("/api/admin/teacher-salary", { salaryId: salary._id, lockReleased: true });
+      if (reply.success === false) throw new Error(reply.message || "Failed to release lock");
+      setSalariesData((prev) => (prev ? { ...prev, salaries: (prev.salaries ?? []).map((s) => (s._id === salary._id ? { ...s, lockReleased: true, locked: false } : s)) } : prev));
+      toast.success("Salary lock released.");
+    } catch (e) {
+      toast.error(errorMessage(e, "Failed to release lock"));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const runExport = async (kind: ExportKind) => {
     setExporting(kind);
     try {
@@ -197,6 +216,15 @@ export default function TeacherSalariesScreen() {
   const menuActions: ActionItem[] = menuFor
     ? [
         { key: "approve", label: "Approve payment", icon: "file-text", description: "Marks it paid and generates an invoice", hidden: menuFor.status === "paid", disabled: busy, onPress: () => void approve(menuFor) },
+        {
+          key: "release",
+          label: "Release Lock",
+          icon: "unlock",
+          description: "Clears the under-90% class lock for this month",
+          hidden: !(menuFor.status === "pending" && !menuFor.lockReleased && (menuFor.locked || (typeof menuFor.classPercentage === "number" && menuFor.classPercentage < 90))),
+          disabled: busy,
+          onPress: () => void releaseLock(menuFor),
+        },
         { key: "edit", label: "Edit salary details", icon: "edit-2", onPress: () => openEdit(menuFor) },
         { key: "invoice", label: "Copy invoice ID", icon: "copy", description: menuFor.invoiceId || undefined, hidden: !(menuFor.status === "paid" && menuFor.invoiceId), onPress: () => void copyText(menuFor.invoiceId || "", "Invoice ID copied") },
         { key: "call", label: "Call teacher", icon: "phone", description: phone, hidden: !phone, onPress: () => void callPhone(phone || "") },
@@ -222,6 +250,17 @@ export default function TeacherSalariesScreen() {
       <Card style={{ gap: 12 }}>
         <SearchBar value={search} onChangeText={setSearch} placeholder="Search by teacher name or ID…" />
         <Select label="Month" icon="calendar" value={monthFilter} options={monthOptions} onChange={setMonthFilter} searchable={false} />
+        <Select<"all" | "locked" | "unlocked">
+          label="Lock"
+          icon="lock"
+          value={lockFilter}
+          onChange={setLockFilter}
+          options={[
+            { value: "all", label: "All" },
+            { value: "locked", label: "Locked" },
+            { value: "unlocked", label: "Unlocked" },
+          ]}
+        />
         <ButtonRow>
           <Button title="PDF" icon="file-text" variant="dangerSoft" size="sm" style={{ flexGrow: 1 }} loading={exporting === "pdf"} disabled={exporting !== null} onPress={() => void runExport("pdf")} />
           <Button title="Excel" icon="grid" variant="secondary" size="sm" style={{ flexGrow: 1 }} loading={exporting === "xlsx"} disabled={exporting !== null} onPress={() => void runExport("xlsx")} />

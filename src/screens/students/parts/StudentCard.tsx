@@ -4,7 +4,7 @@ import { ActivityIndicator, View } from "react-native";
 import { absoluteUrl } from "@/api/client";
 import { formatDate, formatMoney } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeContext";
-import { Avatar, Badge, Card, Divider, Icon, Row, T } from "@/ui";
+import { Avatar, Badge, Button, Card, Divider, Icon, Row, T } from "@/ui";
 import { PhoneLine, StudentAvatar, UserStamp } from "@/screens/students/parts/bits";
 import { courseTitleOf, formatCustomDateTime, stampUpdatedAt, statusTone, wasUpdatedByOffice, type PersonInfo, type Student } from "@/screens/students/parts/shared";
 
@@ -17,6 +17,10 @@ interface Props {
   /** Its DELETE request is running: the card is dimmed and shows a spinner */
   deleting?: boolean;
   onPress: (student: Student) => void;
+  /** Opens the general follow-up history */
+  onFollowUp?: (student: Student) => void;
+  /** Opens the fee due follow-ups */
+  onDueFollowUp?: (student: Student) => void;
 }
 
 function Staff({ label, person }: { label: string; person?: PersonInfo | null }) {
@@ -51,8 +55,42 @@ function PaymentBadge({ student, month }: { student: Student; month: string }) {
   return <Badge label={`${month}: Pending ${formatMoney(info.amount)}`} tone="warning" icon="clock" />;
 }
 
+/** The website's two quick buttons on each row: Follow-up (n) and Due F/U, coloured by what is overdue */
+function FollowUpButtons({ s, onFollowUp, onDueFollowUp }: { s: Student; onFollowUp?: (student: Student) => void; onDueFollowUp?: (student: Student) => void }) {
+  const fu = s.followUpSummary;
+  const dfu = s.dueFollowUpSummary;
+  const fuCount = fu?.count || 0;
+  const fuOverdue = (fu?.overdueCount || 0) > 0;
+  const dueCount = dfu?.count || 0;
+  const dueOverdue = (dfu?.overdueCount || 0) > 0;
+  const dueToday = (dfu?.dueTodayCount || 0) > 0;
+  const unpaid = !s.paymentInfo || s.paymentInfo.status !== "completed";
+  const dueLabel = dueOverdue ? `Due Overdue (${dueCount})` : dueToday ? `Due Today (${dueCount})` : dueCount > 0 ? `Due F/U (${dueCount})` : "Due F/U";
+  return (
+    <View style={{ gap: 6 }}>
+      <Row gap={8}>
+        {onFollowUp ? (
+          <Button title={fuCount > 0 ? `Follow-up (${fuCount})` : "Follow-up"} icon="message-square" size="sm" variant={fuOverdue ? "dangerSoft" : fuCount > 0 ? "secondary" : "outline"} onPress={() => onFollowUp(s)} style={{ flex: 1 }} />
+        ) : null}
+        {onDueFollowUp ? (
+          <Button title={dueLabel} icon="bell" size="sm" variant={dueOverdue ? "danger" : dueToday ? "gold" : dueCount > 0 || unpaid ? "dangerSoft" : "outline"} onPress={() => onDueFollowUp(s)} style={{ flex: 1 }} />
+        ) : null}
+      </Row>
+      {dfu?.nextFollowUpDate ? (
+        <T variant="caption" color={dueOverdue ? "danger" : "warning"}>
+          Due next: {formatDate(dfu.nextFollowUpDate)}
+        </T>
+      ) : fu?.nextFollowUpDate ? (
+        <T variant="caption" color={fuOverdue ? "danger" : "muted"}>
+          Next follow-up: {formatDate(fu.nextFollowUpDate)}
+        </T>
+      ) : null}
+    </View>
+  );
+}
+
 /** One student in the list: the website's table row as a card. Tapping it opens the row's actions. */
-export const StudentCard = React.memo(function StudentCard({ student: s, serial, month, deleting, onPress }: Props) {
+export const StudentCard = React.memo(function StudentCard({ student: s, serial, month, deleting, onPress, onFollowUp, onDueFollowUp }: Props) {
   const { c } = useTheme();
   const course = courseTitleOf(s);
   return (
@@ -111,6 +149,8 @@ export const StudentCard = React.memo(function StudentCard({ student: s, serial,
       </Row>
 
       <PaymentBadge student={s} month={month} />
+
+      {onFollowUp || onDueFollowUp ? <FollowUpButtons s={s} onFollowUp={onFollowUp} onDueFollowUp={onDueFollowUp} /> : null}
 
       <Row gap={12} align="flex-start">
         <View style={{ gap: 2 }}>

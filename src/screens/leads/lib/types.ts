@@ -79,8 +79,16 @@ export interface LeadListReply {
   tabCounts?: Record<string, number>;
   /** Leads per source under the other filters, plus "all" */
   sourceCounts?: Record<string, number>;
+  /** Leads per country (two-letter code, "__none__" = unknown) under the other filters */
+  countryCounts?: CountryCount[];
   /** Every active user: the people a lead can be assigned to */
   crmAgents?: CrmAgent[];
+}
+
+export interface CountryCount {
+  country: string;
+  label: string;
+  count: number;
 }
 
 export type DetailsTab = "overview" | "history";

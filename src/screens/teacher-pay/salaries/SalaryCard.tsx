@@ -7,6 +7,9 @@ import { useTheme } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
 import { Avatar, Badge, Button, Card, Divider, Icon, IconButton, Row, T } from "@/ui";
 import type { TeacherSalaryRecord } from "@/screens/teacher-pay/lib/types";
+import { academyMonthKey } from "@/lib/format";
+import { SalaryLockBadge, lockStateOf } from "@/screens/teacher-pay/parts/SalaryLockBadge";
+import { SALARY_LOCK_THRESHOLD } from "@/screens/teacher-pay/lib/salary-lock";
 
 interface SalaryCardProps {
   salary: TeacherSalaryRecord;
@@ -82,6 +85,20 @@ function SalaryCard({ salary, approving, busy, onApprove, onMore }: SalaryCardPr
               Note: {salary.notes}
             </T>
           </View>
+        ) : null}
+
+        {!paid ? (
+          <Row gap={10} style={{ padding: 10, borderRadius: radius.md, backgroundColor: salary.locked ? c.dangerSoft : c.surfaceAlt }}>
+            <View style={{ flex: 1 }}>
+              <T variant="label" color="faint">
+                Class Percentage
+              </T>
+              <T variant="title" color={salary.classPercentage === null || salary.classPercentage === undefined ? "faint" : salary.classPercentage < SALARY_LOCK_THRESHOLD ? "danger" : "success"}>
+                {salary.classPercentage === null || salary.classPercentage === undefined ? "No routine" : `${salary.classPercentage}%`}
+              </T>
+            </View>
+            <SalaryLockBadge state={lockStateOf(salary, academyMonthKey())} classPercentage={salary.classPercentage ?? null} />
+          </Row>
         ) : null}
 
         {paid && salary.invoiceId ? (

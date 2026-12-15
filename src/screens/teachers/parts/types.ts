@@ -1,3 +1,4 @@
+import type { TeacherFinancialSummary } from "@/screens/teachers/parts/TeacherFinancialCards";
 /** Records of the Teachers area, as the website's /api/teachers routes return them */
 
 export interface TeacherCategory {
@@ -94,6 +95,8 @@ export interface TeachersReply {
   total: number;
   page: number;
   totalPages: number;
+  /** Sent for admins when asked with financialSummary=true */
+  financialSummary?: TeacherFinancialSummary | null;
 }
 
 export interface TeacherReply {
