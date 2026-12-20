@@ -10,6 +10,7 @@ import { AuthProvider } from "@/auth/AuthContext";
 import RootNavigator from "@/navigation/RootNavigator";
 import { ThemeProvider } from "@/theme/ThemeContext";
 import { ToastHost } from "@/ui";
+import { UpdateGate } from "@/update/UpdateGate";
 
 export default function App() {
   // Load both icon fonts before the first screen, so icons never appear blank for a moment
@@ -24,6 +25,8 @@ export default function App() {
           <StatusBar style="light" />
           <RootNavigator />
           <ToastHost />
+          {/* Over everything, logged in or not: a newer version blocks this one until it is installed */}
+          <UpdateGate />
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
