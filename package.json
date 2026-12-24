@@ -10,7 +10,8 @@
     "doctor": "expo-doctor",
     "prebuild": "expo prebuild --platform android",
     "export:check": "expo export --platform android --output-dir .expo-export-check",
-    "build:apk": "scripts\\build-apk.bat"
+    "build:apk": "scripts\\build-apk.bat",
+    "build:aab": "scripts\\build-aab.bat"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
