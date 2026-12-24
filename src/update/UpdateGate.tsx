@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, BackHandler, Linking, Modal, Platform, ScrollView, View } from "react-native";
+import { AppState, BackHandler, Modal, Platform, ScrollView, View } from "react-native";
 import Constants from "expo-constants";
 
 import { ADMIN_APP_VERSION_CODE, API_URL, setUpdateRequiredHandler } from "@/api/client";
+import { openPlayStore } from "@/lib/device";
 import { useTheme } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
 import { Button, Icon, T } from "@/ui";
@@ -13,9 +14,6 @@ interface ReleaseInfo {
   latestVersion: string;
   latestVersionCode: number;
   minVersionCode: number;
-  downloadUrl: string;
-  pageUrl?: string;
-  sizeLabel?: string;
   releaseDate?: string;
   notes?: string[];
 }
@@ -46,7 +44,9 @@ async function fetchRelease(): Promise<ReleaseInfo | null> {
 /**
  * The update check: on start and whenever the app returns to the foreground it asks the website for the latest
  * version. An app older than minVersionCode gets a popup that cannot be closed (the old version stops working
- * until the new APK is installed); an app that is only behind latestVersionCode gets the same popup with "Later".
+ * until it is updated); an app that is only behind latestVersionCode gets the same popup with "Later".
+ * The update itself always comes from Google Play. Raise the version numbers on the website only once that version is
+ * live on Google Play, or people are sent to a page that has no update yet.
  */
 export function UpdateGate() {
   const { c } = useTheme();
@@ -81,9 +81,6 @@ export function UpdateGate() {
   const behind = CURRENT_CODE < Number(release.latestVersionCode);
   if (!behind || (!forced && dismissedCode === release.latestVersionCode)) return null;
 
-  const download = () => void Linking.openURL(release.downloadUrl).catch(() => undefined);
-  const help = () => (release.pageUrl ? void Linking.openURL(release.pageUrl).catch(() => undefined) : undefined);
-
   return (
     <Modal
       visible
@@ -104,7 +101,7 @@ export function UpdateGate() {
             </T>
             <T variant="small" color="muted" center>
               {forced
-                ? "এই পুরোনো ভার্সনটি আর ব্যবহার করা যাবে না। নিচের বাটনে চাপ দিয়ে নতুন ভার্সন ডাউনলোড করে ইনস্টল করুন।"
+                ? "এই পুরোনো ভার্সনটি আর ব্যবহার করা যাবে না। নিচের বাটনে চাপ দিয়ে Google Play থেকে আপডেট করুন।"
                 : "Fajr Admin এর নতুন ভার্সন পাওয়া যাচ্ছে। এখনই আপডেট করে নিন।"}
             </T>
           </View>
@@ -141,11 +138,10 @@ export function UpdateGate() {
           ) : null}
 
           <T variant="caption" color="muted" center>
-            ডাউনলোড শেষ হলে ফাইলটি খুলে "Update" চাপুন। আপনার লগইন ও ডেটা ঠিক থাকবে।{release.sizeLabel ? ` (${release.sizeLabel})` : ""}
+            Google Play খুললে "Update" চাপুন। আপনার লগইন ও ডেটা ঠিক থাকবে।
           </T>
 
-          <Button title="এখনই আপডেট করুন" icon="download" block onPress={download} />
-          {release.pageUrl ? <Button title="ইনস্টল করার নিয়ম দেখুন" icon="help-circle" variant="ghost" block onPress={help} /> : null}
+          <Button title="এখনই আপডেট করুন" icon="download" block onPress={() => void openPlayStore()} />
           {forced ? (
             <Button title="অ্যাপ বন্ধ করুন" variant="secondary" block onPress={() => BackHandler.exitApp()} />
           ) : (

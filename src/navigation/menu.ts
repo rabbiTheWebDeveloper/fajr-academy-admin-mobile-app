@@ -126,7 +126,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { route: "SystemHealth", label: "System Health", icon: "activity", permission: "system-health" },
       { route: "AuditLogs", label: "Audit Logs", icon: "file-text", permission: "audit-logs", keywords: "security" },
       { route: "VisitorStats", label: "Visitor Stats", icon: "trending-up", permission: "visitor-stats", keywords: "analytics traffic" },
-      { route: "AdminAppUpdate", label: "Admin Mobile App", icon: "smartphone", permission: "dashboard", openToAll: true, keywords: "apk android download update version install" },
+      { route: "AdminAppUpdate", label: "Admin Mobile App", icon: "smartphone", permission: "dashboard", openToAll: true, keywords: "android google play update version install" },
     ],
   },
 ];

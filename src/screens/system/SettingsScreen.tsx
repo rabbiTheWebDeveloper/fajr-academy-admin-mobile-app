@@ -3,6 +3,7 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { api, errorMessage } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { PRIVACY_POLICY_URL, openInApp } from "@/lib/device";
 import { pickImage, uploadFile } from "@/lib/files";
 import { useFetch } from "@/lib/hooks";
 import { IdCardPhotoGuide } from "@/screens/shared/IdCardPhotoGuide";
@@ -258,6 +259,8 @@ export default function SettingsScreen() {
         {message ? <Banner tone="danger" message={message} onClose={() => setMessage("")} /> : null}
 
         <SessionsCard history={history} />
+
+        <Button title="Privacy Policy" icon="shield" variant="ghost" block onPress={() => void openInApp(PRIVACY_POLICY_URL)} />
       </Screen>
     </>
   );

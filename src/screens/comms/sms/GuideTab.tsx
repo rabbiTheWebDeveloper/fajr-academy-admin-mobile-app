@@ -1,14 +1,13 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { copyText, openExternal } from "@/lib/device";
-import { formatDate } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
-import { Badge, Banner, Button, ButtonRow, Card, GradientCard, Icon, IconChip, IconButton, Row, SectionHeader, Skeleton, T, type IconName } from "@/ui";
+import { Badge, Button, ButtonRow, Card, GradientCard, Icon, IconChip, IconButton, Row, SectionHeader, T, type IconName } from "@/ui";
 
-import { APK_URL, SERVER_ADDRESS, shareApkLink } from "@/screens/comms/sms/api";
-import { GATEWAY_APK, STATUS_META, type SmsStatus } from "@/screens/comms/sms/types";
+import { SERVER_ADDRESS, SMS_PAGE_URL } from "@/screens/comms/sms/api";
+import { STATUS_META, type SmsStatus } from "@/screens/comms/sms/types";
 
 const ADB_COMMAND = "adb shell settings put global sms_outgoing_check_max_count 10000";
 
@@ -78,8 +77,6 @@ function FaqItem({ q, a }: { q: string; a: string }) {
   );
 }
 
-type FileInfo = { size: number | null; updatedAt: string | null };
-
 interface Props {
   canAddPhone: boolean;
   onAddPhone: () => void;
@@ -89,34 +86,6 @@ interface Props {
 /** "Guide": how to install, pair and keep the gateway phone running, how to send, what the statuses mean, troubleshooting */
 export function GuideTab({ canAddPhone, onAddPhone, onCompose }: Props) {
   const { c } = useTheme();
-  const [file, setFile] = useState<FileInfo | null>(null);
-  const [fileError, setFileError] = useState("");
-
-  // Ask the server about the app file (HEAD) so the card can show its size and date, or say it is missing
-  const checkFile = useCallback(() => {
-    let alive = true;
-    setFile(null);
-    setFileError("");
-    fetch(APK_URL, { method: "HEAD" })
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(res.status === 404 ? `The app file is not on the server. It must be uploaded to public${GATEWAY_APK.path}.` : `Could not check the app file (${res.status}).`);
-        }
-        const size = Number(res.headers.get("content-length"));
-        if (alive) setFile({ size: size > 0 ? size : null, updatedAt: res.headers.get("last-modified") });
-      })
-      .catch((e: unknown) => {
-        if (alive) setFileError(e instanceof Error && e.message && !/network request failed/i.test(e.message) ? e.message : "Could not reach the server to check the app file.");
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  useEffect(() => checkFile(), [checkFile]);
-
-  const fileMeta = file ? ["Android APK", file.size ? `${(file.size / 1024 / 1024).toFixed(1)} MB` : "", file.updatedAt ? `updated ${formatDate(file.updatedAt)}` : ""].filter(Boolean).join(" · ") : "";
-
   const tips: { icon: IconName; title: string; body: React.ReactNode }[] = [
     { icon: "battery-charging", title: "Keep it on charge", body: "Leave the phone plugged in with Wi-Fi or mobile data on. The app keeps sending with the screen off and starts again after a restart." },
     { icon: "shield", title: "Let it run in the background", body: "Keep battery optimisation off for the app. On Xiaomi, Oppo, Vivo, Realme and Samsung also allow Autostart or set battery use to Unrestricted." },
@@ -151,32 +120,18 @@ export function GuideTab({ canAddPhone, onAddPhone, onCompose }: Props) {
           </GradientCard>
           <View style={{ flex: 1, gap: 4 }}>
             <T variant="title">Fajr SMS Gateway app</T>
-            {fileMeta ? (
-              <T variant="small" color="muted">
-                {fileMeta}
-              </T>
-            ) : !fileError ? (
-              <Skeleton width={170} height={11} />
-            ) : null}
+            <T variant="small" color="muted">
+              For the phone that sends the SMS
+            </T>
           </View>
         </Row>
         <T variant="small" color="muted">
-          Install this on the Android phone that will send the SMS. It is not on the Play Store, so download it from here.
+          This is a separate app for the Android phone that will send the SMS. Get it from the Bulk SMS page of the website.
         </T>
-        {fileError ? (
-          <Banner tone="danger" message={fileError}>
-            <Button title="Retry" icon="refresh-cw" size="sm" variant="outline" onPress={checkFile} />
-          </Banner>
-        ) : (
-          <ButtonRow>
-            <Button title="Download APK" icon="download" onPress={() => void openExternal(APK_URL)} />
-            <Button title="Copy link" icon="copy" variant="secondary" onPress={() => void copyText(APK_URL, "Link copied")} />
-            <Button title="Share link" icon="share-2" variant="secondary" onPress={() => void shareApkLink()} />
-          </ButtonRow>
-        )}
-        <T variant="caption" color="faint" selectable>
-          {APK_URL}
-        </T>
+        <ButtonRow>
+          <Button title="Open website" icon="external-link" onPress={() => void openExternal(SMS_PAGE_URL)} />
+          <Button title="Copy link" icon="copy" variant="secondary" onPress={() => void copyText(SMS_PAGE_URL, "Link copied")} />
+        </ButtonRow>
       </Card>
 
       {/* ── Setup ── */}
@@ -189,8 +144,7 @@ export function GuideTab({ canAddPhone, onAddPhone, onCompose }: Props) {
         </NumberedStep>
         <NumberedStep index={2} title="Install the app">
           <T variant="small" color="muted">
-            Open the download link on that phone: send it there with <B>Share link</B>, or type it in its browser. Open the downloaded file and tap <B>Install</B>. If Android asks, allow your browser to install unknown
-            apps. If Play Protect warns, tap <B>More details → Install anyway</B>; it warns because the app is not from the Play Store and can send SMS.
+            On that phone, sign in to the website, open <B>Bulk SMS → Guide</B> and follow the steps there to install the app.
           </T>
         </NumberedStep>
         <NumberedStep index={3} title="Add the phone here">

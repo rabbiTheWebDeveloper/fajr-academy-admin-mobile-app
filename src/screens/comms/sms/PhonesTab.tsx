@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 
 import { errorMessage } from "@/api/client";
-import { openExternal, successFeedback } from "@/lib/device";
+import { copyText, openExternal, successFeedback } from "@/lib/device";
 import { useTheme } from "@/theme/ThemeContext";
 import { Button, ButtonRow, Card, EmptyState, ErrorState, Input, Row, Sheet, SkeletonList, T, confirmAsync, toast } from "@/ui";
 
-import { APK_URL, SERVER_ADDRESS, shareApkLink, smsApi } from "@/screens/comms/sms/api";
+import { SERVER_ADDRESS, SMS_PAGE_URL, smsApi } from "@/screens/comms/sms/api";
 import { DeviceCard, type DeviceAction } from "@/screens/comms/sms/DeviceCard";
 import { PairingCodeCard, type IssuedCode } from "@/screens/comms/sms/PairingCodeCard";
 import type { DeviceRow, PairingReply } from "@/screens/comms/sms/types";
@@ -172,8 +172,8 @@ export function PhonesTab({ devices, error, onRetry, onReload, canCreate, canUpd
               </T>
               {i === 0 ? (
                 <ButtonRow style={{ marginTop: 6 }}>
-                  <Button title="Download app" icon="download" size="sm" variant="outline" onPress={() => void openExternal(APK_URL)} />
-                  <Button title="Share link" icon="share-2" size="sm" variant="secondary" onPress={() => void shareApkLink()} />
+                  <Button title="Get it on the website" icon="external-link" size="sm" variant="outline" onPress={() => void openExternal(SMS_PAGE_URL)} />
+                  <Button title="Copy link" icon="copy" size="sm" variant="secondary" onPress={() => void copyText(SMS_PAGE_URL, "Link copied")} />
                   <Button title="Setup guide" icon="book-open" size="sm" variant="ghost" onPress={onOpenGuide} />
                 </ButtonRow>
               ) : null}

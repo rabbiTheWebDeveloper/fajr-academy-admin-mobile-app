@@ -38,7 +38,8 @@ Other commands: `npm run typecheck` (TypeScript), `npm run export:check` (bundle
 build, to catch broken imports), `npm run prebuild` (re-creates the `android/` folder from `app.json`).
 
 To release a new version: raise `expo.version` and `expo.android.versionCode` in `app.json`, run
-`npm run prebuild`, then `npm run build:apk`.
+`npm run prebuild`, then `npm run build:aab` for Google Play (or `npm run build:apk` for a test copy). The app's
+update popup opens Google Play, so raise the version numbers on the website only after the version is live there.
 
 ## The signing key (back it up)
 
