@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Image, Text, View, type TextStyle } from "react-native";
 
+import { idCardPhotoUrl } from "@/lib/id-card-photo";
 import { Icon } from "@/ui";
 import {
   CARD_BACKGROUND,
@@ -23,16 +24,16 @@ import {
  * `object-cover object-top`. React Native can only centre a cropped image, so once the picture's real
  * size is known it is laid out by hand.
  */
-function Portrait({ uri, width, height }: { uri: string; width: number; height: number }) {
+function Portrait({ uri: original, width, height }: { uri: string; width: number; height: number }) {
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
-  const [failed, setFailed] = useState(false);
+  // The face-centred crop first, then the original photo, then the person outline
+  const cropped = idCardPhotoUrl(original);
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const uri = [cropped, original].find((url) => url && !failed.includes(url));
 
-  useEffect(() => {
-    setNatural(null);
-    setFailed(false);
-  }, [uri]);
+  useEffect(() => setNatural(null), [uri]);
 
-  if (!uri || failed) {
+  if (!uri) {
     return (
       <View style={{ width, height, alignItems: "center", justifyContent: "center" }}>
         <Icon name="user" size={Math.round(height * 0.42)} color={CARD_PHOTO_ICON} />
@@ -46,7 +47,7 @@ function Portrait({ uri, width, height }: { uri: string; width: number; height: 
       source={{ uri }}
       accessibilityLabel="Student photo"
       resizeMode="cover"
-      onError={() => setFailed(true)}
+      onError={() => setFailed((prev) => [...prev, uri])}
       onLoad={(event) => {
         const { width: w, height: h } = event.nativeEvent.source;
         if (w > 0 && h > 0) setNatural((current) => (current && current.w === w && current.h === h ? current : { w, h }));

@@ -5,6 +5,7 @@ import * as Sharing from "expo-sharing";
 
 import { absoluteUrl } from "@/api/client";
 import { escapeHtml } from "@/lib/format";
+import { CARD_ACCENT_COLOR, CARD_DESIGNATION_COLOR, CARD_TEXT_BOTTOM, CARD_TEXT_PADDING, CARD_TEXT_TOP, printablePhotoUrl } from "@/lib/id-card-photo";
 import { safeFileName } from "@/lib/files";
 import { BACK_TEMPLATE, CARD_WIDTH, FRONT_TEMPLATE } from "@/screens/system/settings/IdCard";
 import { cardText, type CardProfile } from "@/screens/system/settings/types";
@@ -55,13 +56,14 @@ const NO_PHOTO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24
 
 async function frontPage(profile: CardProfile): Promise<string> {
   const text = cardText(profile);
-  const [template, photo] = await Promise.all([inlineImage(absoluteUrl(FRONT_TEMPLATE)), profile.avatar ? inlineImage(profile.avatar) : Promise.resolve("")]);
+  const [template, photo] = await Promise.all([inlineImage(absoluteUrl(FRONT_TEMPLATE)), profile.avatar ? printablePhotoUrl(profile.avatar).then(inlineImage) : Promise.resolve("")]);
   return `<div class="page">
   <img class="bg" src="${escapeHtml(template)}"/>
   <div class="photo">${photo ? `<img src="${escapeHtml(photo)}"/>` : NO_PHOTO_SVG}</div>
   <div class="details">
     <div class="name" style="font-size:${mm(text.nameSize)}">${escapeHtml(text.fullName)}</div>
-    <div class="designation">${escapeHtml(text.designation)}</div>
+    <div class="accent"></div>
+    <div class="designation" style="font-size:${mm(text.designationSize)};letter-spacing:${text.designationSpacing}em">${escapeHtml(text.designation)}</div>
     <div class="line" style="margin-top:${mm(16)}">ID: ${escapeHtml(text.id)}</div>
     <div class="line" style="margin-top:${mm(4)}">Blood Group: ${escapeHtml(text.bloodGroup)}</div>
   </div>
@@ -84,9 +86,10 @@ function documentHtml(pages: string[], title: string): string {
   .bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
   .photo { position: absolute; top: 0; left: 0; right: 0; height: ${mm(250)}; overflow: hidden; background: #f1f5f9; display: flex; align-items: center; justify-content: center; }
   .photo img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
-  .details { position: absolute; top: ${mm(258)}; left: 0; right: 0; padding: 0 ${mm(16)}; text-align: center; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.45); }
-  .name { font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; line-height: 1.2; }
-  .designation { font-size: ${mm(13)}; font-weight: 700; letter-spacing: 0.15em; margin-top: ${mm(12)}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .details { position: absolute; top: ${mm(CARD_TEXT_TOP)}; left: 0; right: 0; bottom: ${mm(CARD_TEXT_BOTTOM)}; padding: 0 ${mm(CARD_TEXT_PADDING)}; text-align: center; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,0.45); }
+  .name { font-weight: 900; letter-spacing: 0.025em; line-height: 1.15; overflow-wrap: break-word; text-wrap: balance; }
+  .accent { width: ${mm(40)}; height: ${mm(3)}; border-radius: ${mm(3)}; background: ${CARD_ACCENT_COLOR}; margin: ${mm(10)} auto 0; }
+  .designation { color: ${CARD_DESIGNATION_COLOR}; font-weight: 700; line-height: 1.35; margin-top: ${mm(10)}; overflow-wrap: break-word; text-wrap: balance; }
   .line { font-size: ${mm(15)}; font-weight: 700; letter-spacing: 0.05em; }
 </style></head><body>${pages.join("")}</body></html>`;
 }

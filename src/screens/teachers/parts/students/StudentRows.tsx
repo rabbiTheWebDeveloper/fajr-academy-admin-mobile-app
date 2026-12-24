@@ -36,7 +36,7 @@ export const AssignedRow = React.memo(function AssignedRow({ s, onUnassign }: { 
             {s.phone}
           </T>
         ) : null}
-        <Badge label={`Assigned: ${fmt(s.assignedAt)}`} icon="calendar" tone="success" />
+        <Badge label={`Assigned: ${fmt(s.assignedAt)}${s.estimatedAssignDate ? " (estimated)" : ""}`} icon="calendar" tone="success" />
         <Badge label={`Monthly Fee: ${taka(Number(s.monthlyFee) || 0)}`} tone="primary" />
       </Row>
       {s.note ? (
@@ -52,7 +52,9 @@ export const AssignedRow = React.memo(function AssignedRow({ s, onUnassign }: { 
 /** One assign / unassign record of the teacher's student history */
 export const HistoryRow = React.memo(function HistoryRow({ h, onUnassign, onReassign }: { h: HistoryEntry; onUnassign: (h: HistoryEntry) => void; onReassign: (h: HistoryEntry) => void }) {
   const { c } = useTheme();
-  const duration = assignmentDuration(h.assignedAt, h.unassignedAt);
+  // A record with no unassign date ends where the next assignment began; with neither, the length is unknown
+  const endedAt = h.unassignedAt || h.inferredUnassignedAt;
+  const duration = h.isActive || endedAt ? assignmentDuration(h.assignedAt, endedAt) : "";
   return (
     <Card style={{ gap: 10, borderColor: h.isActive ? c.success : c.border }} padding={14}>
       <Row gap={12} align="flex-start">
@@ -69,8 +71,14 @@ export const HistoryRow = React.memo(function HistoryRow({ h, onUnassign, onReas
         </View>
       </Row>
       <Row wrap gap={6}>
-        <Badge label={`Assigned: ${fmt(h.assignedAt)}`} icon="calendar" tone="success" />
-        {h.unassignedAt ? <Badge label={`Unassigned: ${fmt(h.unassignedAt)}`} icon="calendar" tone="warning" /> : null}
+        <Badge label={`Assigned: ${fmt(h.assignedAt)}${h.estimatedAssignDate ? " (estimated)" : ""}`} icon="calendar" tone="success" />
+        {h.unassignedAt ? (
+          <Badge label={`Unassigned: ${fmt(h.unassignedAt)}`} icon="calendar" tone="warning" />
+        ) : h.inferredUnassignedAt ? (
+          <Badge label={`Unassigned: ${fmt(h.inferredUnassignedAt)} (next assignment)`} icon="calendar" tone="warning" />
+        ) : !h.isActive ? (
+          <Badge label="Unassign date not recorded" icon="calendar" tone="neutral" />
+        ) : null}
         {duration ? <Badge label={`Duration: ${duration}`} icon="clock" tone="neutral" /> : null}
         <Badge label={`Monthly Fee: ${taka(Number(h.student?.monthlyFee) || 0)}`} tone="primary" />
       </Row>

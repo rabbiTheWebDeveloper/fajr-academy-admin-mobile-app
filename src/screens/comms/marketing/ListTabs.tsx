@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { View } from "react-native";
 
+import { useAuth } from "@/auth/AuthContext";
 import { timeAgo, formatDateTime } from "@/lib/format";
 import { useDebounced, useFetch } from "@/lib/hooks";
 import { Badge, Button, Card, Col, EmptyState, ErrorState, Pagination, Row, SearchBar, Segmented, Select, SkeletonList, T } from "@/ui";
@@ -93,6 +94,8 @@ export function SentHistoryTab({ campaigns, refreshKey, onOpenThread }: { campai
 
 /** Replies & Inbox: conversations pulled from the mailbox over IMAP; tap one to read and reply */
 export function RepliesTab({ refreshKey, syncing, onSync, onOpenThread }: { refreshKey: number; syncing: boolean; onSync: () => void; onOpenThread: (threadId: string) => void }) {
+  // The whole mailbox is for super admins only: the server answers any other role with the outreach replies
+  const canSeeAllInbox = useAuth().user?.role === "super-admin";
   const [scope, setScope] = useState<"replies" | "all_inbox">("replies");
   const [query, setQuery] = useState("");
   const search = useDebounced(query.trim(), 350);
@@ -106,14 +109,16 @@ export function RepliesTab({ refreshKey, syncing, onSync, onOpenThread }: { refr
 
   return (
     <Col gap={12}>
-      <Segmented<"replies" | "all_inbox">
-        value={scope}
-        onChange={setScope}
-        options={[
-          { value: "replies", label: "Outreach Replies", icon: "corner-up-left" },
-          { value: "all_inbox", label: "All Inbox", icon: "inbox" },
-        ]}
-      />
+      {canSeeAllInbox ? (
+        <Segmented<"replies" | "all_inbox">
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: "replies", label: "Outreach Replies", icon: "corner-up-left" },
+            { value: "all_inbox", label: "All Inbox", icon: "inbox" },
+          ]}
+        />
+      ) : null}
       <Row gap={8}>
         <SearchBar value={query} onChangeText={setQuery} placeholder="Search conversations" style={{ flex: 1 }} />
         <Button title={syncing ? "Syncing…" : "Sync"} icon="refresh-cw" size="sm" variant="success" loading={syncing} onPress={onSync} />

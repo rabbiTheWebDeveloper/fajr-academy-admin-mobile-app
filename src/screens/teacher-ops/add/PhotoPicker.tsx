@@ -2,6 +2,7 @@ import React from "react";
 import { ActivityIndicator, Image, Pressable, View } from "react-native";
 
 import { openInApp } from "@/lib/device";
+import { IdCardPhotoGuide } from "@/screens/shared/IdCardPhotoGuide";
 import { useTheme } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
 import { Avatar, Button, Field, Icon, Row, T } from "@/ui";
@@ -23,6 +24,7 @@ export function AvatarPicker({ uri, name, uploading, onPick }: { uri: string; na
               </T>
             </Row>
           ) : null}
+          <IdCardPhotoGuide />
         </View>
       </Row>
     </Field>

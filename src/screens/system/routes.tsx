@@ -1,4 +1,5 @@
 import type { RouteDef } from "@/navigation/route-table";
+import AdminAppUpdateScreen from "@/screens/system/AdminAppUpdateScreen";
 import AuditLogsScreen from "@/screens/system/AuditLogsScreen";
 import RolesScreen from "@/screens/system/RolesScreen";
 import SettingsScreen from "@/screens/system/SettingsScreen";
@@ -12,4 +13,5 @@ export const routes: RouteDef[] = [
   { name: "SystemHealth", title: "System Health", path: "/system-health", permission: "system-health", component: SystemHealthScreen },
   { name: "AuditLogs", title: "Audit Logs", path: "/audit-logs", permission: "audit-logs", component: AuditLogsScreen },
   { name: "VisitorStats", title: "Visitor Stats", path: "/visitor-stats", permission: "visitor-stats", component: VisitorStatsScreen },
+  { name: "AdminAppUpdate", title: "Admin Mobile App", path: "/admin-app-update", permission: "dashboard", component: AdminAppUpdateScreen },
 ];

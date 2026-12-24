@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { tapFeedback } from "@/lib/device";
-import { formatNumber } from "@/lib/format";
+import { academyDateKey, formatDate, formatNumber, shiftDateKey } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
 import { useTheme } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
@@ -11,7 +11,7 @@ import { useOnPullRefresh } from "@/screens/dashboard/parts/refresh";
 import { InfoSheet, MiniStat, SectionCard, type InfoText } from "@/screens/dashboard/parts/SectionCard";
 import { CRM_PIE_COLORS, money, recentMonths, replyError, shareOf } from "@/screens/dashboard/parts/shared";
 import type { CrmItem, CrmStatsReply, CrmTotals } from "@/screens/dashboard/parts/types";
-import { Chip, EmptyState, ErrorState, FilterRow, Icon, Row, Select, Skeleton, T, TileGrid } from "@/ui";
+import { Chip, DateField, EmptyState, ErrorState, FilterRow, Icon, Row, Select, Skeleton, T, TileGrid } from "@/ui";
 
 type Metric = "count" | "total" | "admission" | "monthly";
 
@@ -31,11 +31,19 @@ const METRIC_LABEL: Record<Metric, string> = {
 
 // The website's hover explanations on the four numbers
 const INFO: Record<"students" | "admission" | "monthly" | "total", InfoText> = {
-  students: { title: "Total Students In Period", body: "Count of all students created or admitted within the selected month (or all time).", formula: "Sum of student records matching month" },
+  students: { title: "Total Students In Period", body: "Count of all students created or admitted within the selected date range or month (or all time).", formula: "Sum of student records matching date range / month" },
   admission: { title: "Total Admission Fees", body: "Sum of one-time registration / admission fees across all students admitted in this period.", formula: "∑ (student.admissionFee)" },
   monthly: { title: "Total Monthly Recurring Fees", body: "Expected monthly tuition billing generated from this batch of students.", formula: "∑ (student.monthlyFee)" },
   total: { title: "Total Financial Value", body: "Combined gross revenue volume of admission fees plus recurring monthly fees.", formula: "Admission Fees + Monthly Fees" },
 };
+
+/** Days as "YYYY-MM-DD" in academy time, both included; "" for both = the month picker decides. One day is from === to. */
+interface DayRange {
+  from: string;
+  to: string;
+}
+
+const NO_RANGE: DayRange = { from: "", to: "" };
 
 const EMPTY_TOTALS: CrmTotals = { totalStudents: 0, totalAdmissionFee: 0, totalMonthlyFee: 0, totalAmount: 0 };
 
@@ -63,6 +71,18 @@ export function CrmReportSection() {
   );
 
   const [period, setPeriod] = useState(months[0].value);
+  // While a date range is set it overrides the month
+  const [range, setRange] = useState<DayRange>(NO_RANGE);
+  const rangeActive = Boolean(range.from && range.to);
+  const today = academyDateKey();
+  const presets = [
+    { label: "Today", from: today, to: today },
+    { label: "Yesterday", from: shiftDateKey(today, -1), to: shiftDateKey(today, -1) },
+    { label: "Last 7 Days", from: shiftDateKey(today, -6), to: today },
+  ];
+  const activePreset = presets.find((p) => p.from === range.from && p.to === range.to);
+  const oneDay = range.from === range.to;
+  const rangeLabel = !rangeActive ? "" : activePreset ? activePreset.label : oneDay ? formatDate(range.from, "medium") : `${formatDate(range.from, "medium")} – ${formatDate(range.to, "medium")}`;
   const [metric, setMetric] = useState<Metric>("count");
   const [selected, setSelected] = useState<number | null>(null);
   const [info, setInfo] = useState<InfoText | null>(null);
@@ -70,11 +90,12 @@ export function CrmReportSection() {
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
 
   const option = months.find((m) => m.value === period);
-  const params = option ? { month: option.month, year: option.year } : { month: "all", year: "all" };
-  const { data, loading, error, refreshing, refresh, reload, retry } = useFetch<CrmStatsReply>("/api/dashboard/crm-stats", params, { onData: () => setLoadedFor(period) });
+  const params = rangeActive ? { from: range.from, to: range.to } : option ? { month: option.month, year: option.year } : { month: "all", year: "all" };
+  const shownKey = rangeActive ? `${range.from}..${range.to}` : period;
+  const { data, loading, error, refreshing, refresh, reload, retry } = useFetch<CrmStatsReply>("/api/dashboard/crm-stats", params, { onData: () => setLoadedFor(shownKey) });
   useOnPullRefresh(reload);
 
-  const fresh = data?.success && loadedFor === period ? data.data : null;
+  const fresh = data?.success && loadedFor === shownKey ? data.data : null;
   const failed = replyError(data, error, "Could not load the CRM report.");
   const items = useMemo(() => fresh?.items ?? [], [fresh]);
   const totals = fresh?.totals ?? EMPTY_TOTALS;
@@ -86,14 +107,46 @@ export function CrmReportSection() {
   const totalText = metric === "count" ? `${formatNumber(totals.totalStudents)} Students` : money(metricTotal(totals, metric));
   const active = selected !== null ? items[selected] : null;
 
+  // Picking a month switches back to the monthly view
   const choosePeriod = (next: string) => {
     setSelected(null);
+    setRange(NO_RANGE);
     setPeriod(next);
   };
 
+  const applyRange = (next: DayRange) => {
+    setSelected(null);
+    setRange(next);
+  };
+
+  // Editing one end keeps the range valid: an empty or crossed other end snaps to the edited date
+  const changeRangeEnd = (end: "from" | "to", value: string) => {
+    if (!value) applyRange(NO_RANGE);
+    else if (end === "from") applyRange({ from: value, to: !range.to || range.to < value ? value : range.to });
+    else applyRange({ from: !range.from || range.from > value ? value : range.from, to: value });
+  };
+
   return (
-    <SectionCard icon="pie-chart" tone="primary" title="New Sales Report" badge="Monthly Analytics" subtitle="Student count and fee breakdown (admission + monthly) across assigned CRM in-charge staff." onRefresh={() => void refresh()} refreshing={refreshing || loading}>
+    <SectionCard icon="pie-chart" tone="primary" title="New Sales Report" badge={rangeActive ? `${oneDay ? "Daily" : "Date Range"} · ${rangeLabel}` : "Monthly Analytics"} subtitle="Student count and fee breakdown (admission + monthly) across assigned CRM in-charge staff." onRefresh={() => void refresh()} refreshing={refreshing || loading}>
       <Select value={period} options={periodOptions} onChange={choosePeriod} icon="calendar" title="Period" compact />
+      <FilterRow>
+        {presets.map((preset) => (
+          <Chip
+            key={preset.label}
+            label={preset.label}
+            selected={activePreset?.label === preset.label}
+            onPress={() => {
+              tapFeedback();
+              applyRange({ from: preset.from, to: preset.to });
+            }}
+          />
+        ))}
+        {rangeActive ? <Chip label="Clear dates" icon="x" onPress={() => applyRange(NO_RANGE)} /> : null}
+      </FilterRow>
+      <Row gap={10} align="flex-start">
+        <DateField label="From" value={range.from} max={today} onChange={(value) => changeRangeEnd("from", value)} containerStyle={{ flex: 1 }} />
+        <DateField label="To" value={range.to} max={today} onChange={(value) => changeRangeEnd("to", value)} containerStyle={{ flex: 1 }} />
+      </Row>
       <FilterRow>
         {METRICS.map((m) => (
           <Chip
@@ -128,7 +181,9 @@ export function CrmReportSection() {
               <Skeleton height={44} />
             </View>
           ) : drawnCount === 0 ? (
-            <EmptyState compact icon="user-check" title="No CRM student data found for this period" message='Try switching to "All Time" or selecting a different month.' />
+            <EmptyState compact icon="user-check" title={rangeActive ? `No new students ${oneDay ? "on" : "in"} ${rangeLabel}` : "No CRM student data found for this period"}
+              message={rangeActive ? "Pick other dates, or clear the date filter to see the whole month." : 'Try switching to "All Time" or selecting a different month.'}
+            />
           ) : (
             <>
               <View style={{ alignItems: "center", gap: 8 }}>

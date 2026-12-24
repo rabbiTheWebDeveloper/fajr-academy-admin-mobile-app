@@ -17,6 +17,7 @@ import { Banner, Button, DateField, Icon, Input, Row, Select, Sheet, T, TimeFiel
 interface FormState {
   clientNumber: string;
   clientName: string;
+  clientEmail: string;
   leadSource: LeadSource;
   crmInChargeId: string;
   status: LeadStatus;
@@ -39,11 +40,12 @@ function trialParts(iso?: string | null): { trialDate: string; trialTime: string
 
 function formFor(lead: Lead | null, status: LeadStatus): FormState {
   if (!lead) {
-    return { clientNumber: "", clientName: "", leadSource: "whatsapp", crmInChargeId: "", status, country: "", address: "", feesNegotiation: "", trialDate: "", trialTime: "" };
+    return { clientNumber: "", clientName: "", clientEmail: "", leadSource: "whatsapp", crmInChargeId: "", status, country: "", address: "", feesNegotiation: "", trialDate: "", trialTime: "" };
   }
   return {
     clientNumber: lead.clientNumber,
     clientName: lead.clientName || "",
+    clientEmail: lead.clientEmail || "",
     leadSource: lead.leadSource,
     crmInChargeId: lead.crmInChargeId?._id || "",
     status: lead.status,
@@ -141,6 +143,7 @@ export function LeadFormSheet({ target, defaultStatus, agents, onClose, onCreate
     const payload: LeadWritePayload = {
       clientNumber: form.clientNumber.trim(),
       clientName: form.clientName.trim(),
+      clientEmail: form.clientEmail.trim(),
       leadSource: form.leadSource,
       crmInChargeId: form.crmInChargeId || null,
       status: form.status,
@@ -270,6 +273,17 @@ export function LeadFormSheet({ target, defaultStatus, agents, onClose, onCreate
         placeholder="e.g. Ahmed Rahman"
         autoCapitalize="words"
         autoComplete="name"
+      />
+      <Input
+        label="Client Email"
+        value={form.clientEmail}
+        onChangeText={(text) => set("clientEmail", text)}
+        placeholder="e.g. client@gmail.com"
+        hint="Optional. Helps Meta match the lead to the ad it came from."
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="email"
       />
 
       {isAdd ? (

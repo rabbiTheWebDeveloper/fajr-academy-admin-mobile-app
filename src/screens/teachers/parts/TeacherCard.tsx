@@ -25,15 +25,22 @@ interface Props extends TeacherCardActions {
   serial: number;
   canUpdate: boolean;
   canIdCard: boolean;
+  /** The fee cards show the students newly assigned in their month, so the count is of those */
+  newOnly?: boolean;
 }
 
 /** One row of the teacher table as a card: who, designation, versions, rating, salary, students, status, ID card, stamps */
-function TeacherCardInner({ teacher: t, serial, canUpdate, canIdCard, onOpen, onMenu, onQuickSalary, onSalaryHistory, onStudents, onIdCard }: Props) {
+function TeacherCardInner({ teacher: t, serial, canUpdate, canIdCard, newOnly, onOpen, onMenu, onQuickSalary, onSalaryHistory, onStudents, onIdCard }: Props) {
   const { c } = useTheme();
   const completion = useMemo(() => calcTeacherProfileCompletion(t), [t]);
   const category = categoryName(t);
   const isShare = t.salaryType === "per-student-percentage";
   const salary = t.salary || 0;
+  // The students of the month picked in the fee cards, like the fees beside them; the students assigned right now when
+  // the month's figures are not loaded
+  const now = Number(t.studentCount) || 0;
+  const monthCount = typeof t.monthStudentCount === "number" ? t.monthStudentCount : null;
+  const nowText = `${now} assigned now${typeof t.activeStudentCount === "number" ? ` (${t.activeStudentCount} active)` : ""}`;
 
   return (
     <Card padding={0} onPress={() => onOpen(t)}>
@@ -100,7 +107,13 @@ function TeacherCardInner({ teacher: t, serial, canUpdate, canIdCard, onOpen, on
         </Row>
 
         <Row wrap gap={8}>
-          <PillButton label={`${t.studentCount || 0} Active`} icon="users" tone="primary" onPress={() => onStudents(t, "assigned")} accessibilityLabel="Assigned students" />
+          <PillButton
+            label={`${monthCount ?? now} ${newOnly && monthCount !== null ? "New" : "Students"}${monthCount !== null && monthCount !== now ? ` · now ${now}` : ""}`}
+            icon="users"
+            tone="primary"
+            onPress={() => onStudents(t, "assigned")}
+            accessibilityLabel={`Assigned students: ${monthCount !== null ? `${monthCount} in the month, ` : ""}${nowText}`}
+          />
           <PillButton label="History" icon="clock" tone="violet" onPress={() => onStudents(t, "history")} accessibilityLabel="Student assignment history" />
           {canIdCard ? <PillButton label={`ID: ${t.idCardStatus || "pending"}`} icon="credit-card" tone={idCardTone(t.idCardStatus)} onPress={() => onIdCard(t)} accessibilityLabel="View and approve the ID card" /> : null}
         </Row>

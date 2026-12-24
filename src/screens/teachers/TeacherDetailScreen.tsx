@@ -52,6 +52,7 @@ export default function TeacherDetailScreen() {
   const assigned = useFetch<StudentsReply>(id ? `/api/teachers/${id}/students` : null);
   const assignedList = assigned.data?.assigned;
   const studentCount = Array.isArray(assignedList) ? assignedList.length : null;
+  const activeStudentCount = Array.isArray(assignedList) ? assignedList.filter((s) => s.status === "active").length : null;
   const studentCountText = studentCount !== null ? String(studentCount) : assigned.error ? "—" : "…";
 
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -188,7 +189,7 @@ export default function TeacherDetailScreen() {
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
           <Metric label="Profile Completion" value={`${completion.pct}%`} note={completion.status.label} tone={completion.pct >= 80 ? "success" : "primary"} />
           <Metric label="Revenue Model / Share" value={rateText(teacher)} note={isShare ? "Per Student" : "Fixed Rate"} tone="violet" />
-          <Metric label="Assigned Students" value={`${studentCountText} Active`} note={studentCount === null && assigned.error ? "Could not load the count" : undefined} tone="primary" />
+          <Metric label="Assigned Students" value={`${studentCountText} Students`} note={activeStudentCount !== null ? `${activeStudentCount} active` : assigned.error ? "Could not load the count" : undefined} tone="primary" />
           <Metric label="Faculty Service" value={teacher.currentService || "Active Faculty"} note={`Since ${yearOf(teacher.joinDate)}`} />
         </View>
 

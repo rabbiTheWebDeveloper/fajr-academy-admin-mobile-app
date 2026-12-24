@@ -3,6 +3,7 @@ import { ActivityIndicator, View } from "react-native";
 
 import { absoluteUrl } from "@/api/client";
 import { formatDate, formatMoney } from "@/lib/format";
+import type { Tone } from "@/theme/palette";
 import { useTheme } from "@/theme/ThemeContext";
 import { Avatar, Badge, Button, Card, Divider, Icon, Row, T } from "@/ui";
 import { PhoneLine, StudentAvatar, UserStamp } from "@/screens/students/parts/bits";
@@ -43,6 +44,18 @@ function Staff({ label, person }: { label: string; person?: PersonInfo | null })
       )}
     </View>
   );
+}
+
+const LEAD_BADGES: Record<string, { label: string; tone: Tone }> = {
+  facebook: { label: "FB Lead", tone: "primary" },
+  whatsapp: { label: "WA Lead", tone: "success" },
+  website: { label: "Web Lead", tone: "violet" },
+};
+
+/** The lead the student came from: "FB Lead: 01700…" */
+function LeadBadge({ lead }: { lead: NonNullable<Student["leadAttribution"]> }) {
+  const style = LEAD_BADGES[lead.leadSource ?? ""] ?? { label: "Lead", tone: "warning" as const };
+  return <Badge label={lead.clientNumber ? `${style.label}: ${lead.clientNumber}` : style.label} tone={style.tone} icon="link-2" />;
 }
 
 /** The selected month's fee: Paid (amount and method), Pending, or Unpaid */
@@ -109,6 +122,8 @@ export const StudentCard = React.memo(function StudentCard({ student: s, serial,
           <Row gap={6} wrap>
             {s.studentId ? <Badge label={s.studentId} tone="primary" /> : null}
             {s.status ? <Badge label={s.status} tone={statusTone(s.status)} /> : null}
+            {s.leadAttribution ? <LeadBadge lead={s.leadAttribution} /> : null}
+            {s.metaPurchaseTracked ? <Badge label="Purchase" tone="success" icon="check-circle" /> : null}
           </Row>
         </View>
         {deleting ? <ActivityIndicator size="small" color={c.danger} accessibilityLabel="Deleting student" /> : <Icon name="more-vertical" size={18} color={c.textFaint} />}

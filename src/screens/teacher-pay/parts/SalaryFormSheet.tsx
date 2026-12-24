@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
 import { useTheme } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
-import { Banner, Button, Card, Field, Input, MonthPicker, Row, Segmented, Select, Sheet, T, type Option } from "@/ui";
+import { Banner, Button, Card, Field, Icon, Input, MonthPicker, Row, Segmented, Select, Sheet, T, type Option } from "@/ui";
 import { SALARY_TYPE_OPTIONS, applyFormChange, cleanAmount, validateSalaryForm, type SalaryForm, type SalaryFormErrors } from "@/screens/teacher-pay/lib/salary-form";
+import { useSalaryPrefill } from "@/screens/teacher-pay/lib/salary-prefill";
 import type { TeacherChoice } from "@/screens/teacher-pay/lib/types";
 
 interface SalaryFormSheetProps {
@@ -52,6 +53,9 @@ export default function SalaryFormSheet({
   const { c } = useTheme();
   const [form, setForm] = useState<SalaryForm>(initial);
   const [errors, setErrors] = useState<SalaryFormErrors>({});
+  // The Generate form starts from the Salary Calculator of the chosen teacher and month
+  const prefill = useSalaryPrefill(setForm, teachers);
+  const { load: loadPrefill, cancel: cancelPrefill } = prefill;
 
   // Start from the caller's form every time the sheet opens
   useEffect(() => {
@@ -66,14 +70,26 @@ export default function SalaryFormSheet({
     setForm((prev) => (prev.teacherId ? prev : { ...prev, teacherId: teachers[0]._id }));
   }, [visible, preselectFirstTeacher, mode, teachers]);
 
+  // A new teacher or month in the Generate form loads the Salary Calculator again; editing a record never does, and a
+  // load still running must not write into the record opened next
+  useEffect(() => {
+    if (!visible || mode !== "create") {
+      cancelPrefill();
+      return;
+    }
+    void loadPrefill(form.teacherId, form.month);
+  }, [visible, mode, form.teacherId, form.month, loadPrefill, cancelPrefill]);
+
   const teacherOptions = useMemo<Option[]>(() => teachers.map((t) => ({ value: t._id, label: `${t.fullName || "Teacher"} (${t.teacherId || "No ID"})`, description: t.phone || t.email || undefined })), [teachers]);
 
   const change = (key: keyof SalaryForm, value: string) => {
     setForm((prev) => applyFormChange(prev, key, value));
+    prefill.noteChange(key);
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
   const submit = () => {
+    if (prefill.loading) return;
     const found = validateSalaryForm(form, mode);
     setErrors(found);
     if (Object.values(found).some(Boolean)) return;
@@ -81,6 +97,7 @@ export default function SalaryFormSheet({
   };
 
   const monthly = form.salaryType === "monthly";
+  const perAmount = form.salaryType === "per-student-amount";
   const knownType = SALARY_TYPE_OPTIONS.some((o) => o.value === form.salaryType);
   const isCreate = mode === "create";
 
@@ -93,7 +110,7 @@ export default function SalaryFormSheet({
       footer={
         <Row>
           <Button title="Cancel" variant="secondary" block style={{ flex: 1 }} onPress={onClose} disabled={submitting} />
-          <Button title={isCreate ? "Generate Record" : "Save Changes"} icon="check" block style={{ flex: 1 }} loading={submitting} onPress={submit} />
+          <Button title={isCreate ? "Generate Record" : "Save Changes"} icon="check" block style={{ flex: 1 }} loading={submitting} disabled={prefill.loading} onPress={submit} />
         </Row>
       }
     >
@@ -135,31 +152,49 @@ export default function SalaryFormSheet({
       </Field>
 
       <Field label="Calculation Type">
-        <Segmented value={form.salaryType} onChange={(type) => change("salaryType", type)} options={SALARY_TYPE_OPTIONS} />
+        <Select value={form.salaryType} onChange={(type) => change("salaryType", type)} options={SALARY_TYPE_OPTIONS} title="Calculation Type" searchable={false} />
         {!knownType ? (
           <T variant="caption" color="warning">
-            This teacher's rate type is "{form.salaryType.replace(/-/g, " ")}", which a salary record cannot store. Choose one of the two types above.
+            This teacher's rate type is "{form.salaryType.replace(/-/g, " ")}", which a salary record cannot store. Choose one of the types above.
           </T>
         ) : null}
       </Field>
 
       <Input
-        label={monthly ? "Monthly Basic (BDT)" : "Percentage Rate (%)"}
+        label={monthly ? "Monthly Basic (BDT)" : perAmount ? "Amount per Student (BDT)" : "Percentage Rate (%)"}
         required
         value={form.baseValue}
         onChangeText={(t) => change("baseValue", cleanAmount(t))}
         keyboardType="decimal-pad"
-        placeholder={monthly ? "e.g. 30000" : "e.g. 60"}
+        placeholder={monthly ? "e.g. 30000" : perAmount ? "e.g. 1500" : "e.g. 60"}
         error={errors.baseValue}
       />
 
-      {form.salaryType === "per-student-percentage" ? (
+      {!monthly ? (
         <Card style={{ gap: 12, backgroundColor: c.surfaceAlt }} padding={12}>
           <Row align="flex-start" gap={12}>
             <Input containerStyle={{ flex: 1 }} label="Total Students" value={form.totalStudents} onChangeText={(t) => change("totalStudents", cleanAmount(t))} keyboardType="number-pad" error={errors.totalStudents} />
             <Input containerStyle={{ flex: 1 }} label="Total Student Fees (BDT)" value={form.totalStudentFees} onChangeText={(t) => change("totalStudentFees", cleanAmount(t))} keyboardType="decimal-pad" error={errors.totalStudentFees} />
           </Row>
         </Card>
+      ) : null}
+
+      {/* From the Salary Calculator, or worked out from the rule typed above */}
+      <Input
+        label="Salary before Bonus / Deduction (BDT)"
+        value={form.basePay}
+        onChangeText={(t) => change("basePay", cleanAmount(t))}
+        keyboardType="decimal-pad"
+        disabled={prefill.loading}
+        error={errors.basePay}
+      />
+      {prefill.loading || prefill.note ? (
+        <Row gap={8} align="flex-start">
+          {prefill.loading ? <ActivityIndicator size="small" color={c.primary} /> : <Icon name="percent" size={14} color={c.primary} style={{ marginTop: 2 }} />}
+          <T variant="caption" color="muted" style={{ flex: 1 }}>
+            {prefill.loading ? "Loading the Salary Calculator…" : prefill.note}
+          </T>
+        </Row>
       ) : null}
 
       <Card tone="success" padding={12}>
@@ -177,7 +212,7 @@ export default function SalaryFormSheet({
         onChangeText={(t) => change("calculatedAmount", cleanAmount(t))}
         keyboardType="decimal-pad"
         placeholder="Calculated payout amount"
-        hint="Worked out from the fields above; you can type a different amount."
+        hint="Salary + bonus − deduction. You can still change it by hand."
         error={errors.calculatedAmount}
       />
 

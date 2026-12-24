@@ -1,206 +1,193 @@
-import React from "react";
-import { FlatList, RefreshControl, View } from "react-native";
-import Feather from "@expo/vector-icons/Feather";
+import React, { useMemo, useState } from "react";
+import { View } from "react-native";
 
-import { formatDate } from "@/lib/format";
-import { useFetch } from "@/lib/hooks";
-import { useTheme } from "@/theme/ThemeContext";
-import { toneColors, type Tone } from "@/theme/palette";
-import { Badge, Card, EmptyState, ErrorState, Icon, IconChip, Row, Screen, SectionHeader, SkeletonList, SkeletonTiles, T } from "@/ui";
+import { errorMessage } from "@/api/client";
+import { academyMonthKey, formatDate, formatMonthKey, formatNumber } from "@/lib/format";
+import { useDebounced, useFetch } from "@/lib/hooks";
+import { FeedbackCharts, FeedbackRanking } from "@/screens/crm-extras/feedback/FeedbackInsights";
+import { FeedbackSheet } from "@/screens/crm-extras/feedback/FeedbackSheet";
+import { RANGE_PRESETS, defaultFilters, monthOf, rangeLabel, resolveRange, type FeedbackItem, type FeedbackReply, type Filters } from "@/screens/crm-extras/feedback/student-feedback";
+import { shareTeacherPdf } from "@/screens/crm-extras/feedback/teacher-pdf";
+import { Badge, Banner, Button, Card, Chip, EmptyState, ErrorState, FilterRow, MonthPicker, Pagination, Row, Screen, SearchBar, SectionHeader, Select, SkeletonList, SkeletonTiles, StarRating, T } from "@/ui";
 
-interface FeedbackItem {
-  _id: string;
-  student?: { fullName?: string } | null;
-  course?: { title?: string } | null;
-  teacher?: { fullName?: string; email?: string } | null;
-  rating: number;
-  comments?: string;
-  createdAt: string;
-}
+const PAGE_SIZE = 20;
 
-interface TeacherRank {
-  id: string;
-  name: string;
-  reviewCount: number;
-  avgRating: number;
-}
+const RATING_OPTIONS = [{ value: "", label: "Any score" }, ...[5, 4, 3, 2, 1].map((s) => ({ value: String(s), label: `${s} star${s === 1 ? "" : "s"}` }))];
+const RECOMMEND_OPTIONS: { value: Filters["recommend"]; label: string }[] = [
+  { value: "", label: "Recommend: any" },
+  { value: "yes", label: "Would recommend" },
+  { value: "no", label: "Would not recommend" },
+];
+const SORT_OPTIONS: { value: Filters["sort"]; label: string }[] = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "highest", label: "Highest score" },
+  { value: "lowest", label: "Lowest score" },
+];
 
-interface CourseRank {
-  id: string;
-  title: string;
-  reviewCount: number;
-  avgRating: number;
-}
-
-interface FeedbackReply {
-  success: boolean;
-  feedbacks: FeedbackItem[];
-  teacherLeaderboard: TeacherRank[];
-  courseLeaderboard: CourseRank[];
-}
-
-/** The website's rank badges: gold, silver and bronze for the first three, "#n" after */
-function RankBadge({ index }: { index: number }) {
-  if (index === 0) return <Badge label="1st 🏆" tone="warning" />;
-  if (index === 1) return <Badge label="2nd 🥈" tone="neutral" />;
-  if (index === 2) return <Badge label="3rd 🥉" tone="warning" />;
-  return <Badge label={`#${index + 1}`} tone="primary" />;
-}
-
-function Stars({ rating, size = 14 }: { rating: number; size?: number }) {
-  const { c } = useTheme();
+const EvaluationCard = React.memo(function EvaluationCard({ item, onOpen }: { item: FeedbackItem; onOpen: (item: FeedbackItem) => void }) {
+  const comment = item.likeMost || item.couldImprove || item.issuesConcerns;
   return (
-    <Row gap={2} accessibilityLabel={`${rating} out of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((star) => (
-        <Feather key={star} name="star" size={size} color={star <= rating ? c.warning : c.borderStrong} />
-      ))}
-    </Row>
-  );
-}
-
-function Initial({ letter, tone, square }: { letter: string; tone: Tone; square?: boolean }) {
-  const { c } = useTheme();
-  const t = toneColors(c, tone);
-  return (
-    <View style={{ width: 40, height: 40, borderRadius: square ? 12 : 20, backgroundColor: t.bg, alignItems: "center", justifyContent: "center" }}>
-      <T variant="bodyStrong" color={t.fg}>
-        {letter}
-      </T>
-    </View>
-  );
-}
-
-function RankRow({ index, title, reviews, rating, left }: { index: number; title: string; reviews: number; rating: number; left: React.ReactNode }) {
-  const { c } = useTheme();
-  return (
-    <Row gap={12} style={{ paddingVertical: 10 }}>
-      {left}
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <T variant="bodyStrong" numberOfLines={1}>
-          {title}
-        </T>
-        <T variant="small" color="muted">
-          {reviews} reviews
-        </T>
-      </View>
-      <View style={{ alignItems: "flex-end", gap: 4 }}>
-        <RankBadge index={index} />
-        <Row gap={4}>
-          <Icon name="star" size={13} color={c.warning} />
-          <T variant="bodyStrong">{rating.toFixed(1)}</T>
-        </Row>
-      </View>
-    </Row>
-  );
-}
-
-const FeedbackCard = React.memo(function FeedbackCard({ item }: { item: FeedbackItem }) {
-  const { c } = useTheme();
-  return (
-    <Card padding={14}>
-      <Row gap={10} align="flex-start">
-        <Initial letter={item.student?.fullName?.charAt(0) || "U"} tone="neutral" />
+    <Card padding={14} onPress={() => onOpen(item)} style={{ gap: 6 }}>
+      <Row gap={8} justify="space-between" align="flex-start">
         <View style={{ flex: 1, minWidth: 0 }}>
           <T variant="bodyStrong" numberOfLines={1}>
-            {item.student?.fullName || "Unknown"}
+            {item.student?.fullName || "Removed student"}
           </T>
-          {item.course?.title ? (
-            <T variant="small" numberOfLines={1}>
-              {item.course.title}
-            </T>
-          ) : null}
-          {item.teacher?.fullName ? (
-            <Row gap={4}>
-              <Icon name="user" size={12} color={c.textFaint} />
-              <T variant="small" color="muted" numberOfLines={1}>
-                {item.teacher.fullName}
-              </T>
-            </Row>
-          ) : null}
+          <T variant="small" color="muted" numberOfLines={2}>
+            {[item.student?.studentId, item.course?.title, item.teacher?.fullName].filter(Boolean).join(" · ") || "—"}
+          </T>
         </View>
-        <T variant="caption" color="faint">
-          {formatDate(item.createdAt)}
-        </T>
+        <View style={{ alignItems: "flex-end" }}>
+          <T variant="caption">{formatMonthKey(monthOf(item), true)}</T>
+          <T variant="caption" color="faint">
+            Sent {formatDate(item.createdAt)}
+          </T>
+        </View>
       </Row>
-      <View style={{ marginTop: 10, gap: 6 }}>
-        <Stars rating={item.rating} />
-        {item.comments ? (
-          <T color="muted" numberOfLines={4}>
-            {item.comments}
-          </T>
-        ) : (
-          <T color="faint" style={{ fontStyle: "italic" }}>
-            No comment provided
-          </T>
-        )}
-      </View>
+      <Row gap={8} wrap>
+        <StarRating value={item.rating ?? 0} size={14} readOnly />
+        <Badge label={item.recommend === false ? "No" : "Recommends"} tone={item.recommend === false ? "danger" : "success"} icon={item.recommend === false ? "thumbs-down" : "thumbs-up"} />
+        {item.issuesConcerns ? <Badge label="Concern" tone="danger" icon="alert-triangle" /> : null}
+      </Row>
+      <T variant="small" color={comment ? "muted" : "faint"} numberOfLines={2}>
+        {comment || "No comment"}
+      </T>
     </Card>
   );
 });
 
-/** Feedback & Leaderboard (the website's /feedback): top teachers and courses by student rating, then every feedback entry */
+/** Student Feedback (the website's /feedback): students' monthly teacher evaluations as numbers, charts, rankings and a list */
 export default function FeedbackScreen() {
-  const { c } = useTheme();
-  const { data, loading, error, refreshing, refresh, retry } = useFetch<FeedbackReply>("/api/feedback");
+  const [filters, setFilters] = useState<Filters>(defaultFilters);
+  const [query, setQuery] = useState("");
+  const search = useDebounced(query.trim(), 400);
+  const [paging, setPaging] = useState({ page: 1, search: "" });
+  // A new search starts on its first page again
+  const page = paging.search === search ? paging.page : 1;
+  const range = useMemo(() => resolveRange(filters), [filters]);
 
-  if (loading && !data) {
+  const { data: reply, loading, error, refreshing, refresh, reload, retry } = useFetch<FeedbackReply>("/api/feedback", {
+    from: range.from ?? "",
+    to: range.to ?? "",
+    teacher: filters.teacher,
+    course: filters.course,
+    rating: filters.rating,
+    recommend: filters.recommend,
+    issues: filters.issues ? "1" : "",
+    search,
+    sort: filters.sort,
+    page,
+    limit: PAGE_SIZE,
+  });
+
+  const [selected, setSelected] = useState<FeedbackItem | null>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState("");
+  const [pdfError, setPdfError] = useState("");
+
+  const setPage = (next: number) => setPaging({ page: next, search });
+  const change = (next: Partial<Filters>) => {
+    setFilters((prev) => ({ ...prev, ...next }));
+    setPage(1);
+  };
+  const reset = () => {
+    setQuery("");
+    setFilters(defaultFilters());
+    setPage(1);
+  };
+
+  const makePdf = async (teacherId: string) => {
+    if (pdfBusy) return;
+    setPdfBusy(teacherId);
+    setPdfError("");
+    try {
+      await shareTeacherPdf(teacherId, range);
+    } catch (e) {
+      setPdfError(errorMessage(e, "Could not build the report."));
+    } finally {
+      setPdfBusy("");
+    }
+  };
+
+  const open = React.useCallback((item: FeedbackItem) => {
+    setSelected(item);
+    setSheetOpen(true);
+  }, []);
+
+  const data = reply?.data;
+  if (!data) {
     return (
       <Screen>
-        <SkeletonTiles count={2} />
-        <SkeletonList />
+        {error && !loading ? (
+          <ErrorState message={error} onRetry={retry} />
+        ) : (
+          <>
+            <SkeletonTiles count={4} />
+            <SkeletonList />
+          </>
+        )}
       </Screen>
     );
   }
-  if (error && !data) {
-    return (
-      <Screen>
-        <ErrorState message={error} onRetry={retry} />
-      </Screen>
-    );
-  }
 
-  const teachers = data?.teacherLeaderboard ?? [];
-  const courses = data?.courseLeaderboard ?? [];
-  const feedbacks = data?.feedbacks ?? [];
-
-  const header = (
-    <View style={{ gap: 16, marginBottom: 12 }}>
-      <T color="muted">Course and teacher performance based on student ratings.</T>
-
-      <Card>
-        <SectionHeader title="Top Teachers" icon="award" />
-        {teachers.length === 0 ? (
-          <EmptyState compact icon="award" title="No teacher feedback yet." />
-        ) : (
-          teachers.slice(0, 5).map((t, idx) => <RankRow key={t.id} index={idx} title={t.name} reviews={t.reviewCount} rating={t.avgRating} left={<Initial letter={t.name.charAt(0)} tone="primary" />} />)
-        )}
-      </Card>
-
-      <Card>
-        <SectionHeader title="Top Courses" icon="book-open" />
-        {courses.length === 0 ? (
-          <EmptyState compact icon="book-open" title="No course feedback yet." tone="success" />
-        ) : (
-          courses.slice(0, 5).map((course, idx) => <RankRow key={course.id} index={idx} title={course.title} reviews={course.reviewCount} rating={course.avgRating} left={<IconChip icon="book-open" tone="success" size={40} />} />)
-        )}
-      </Card>
-
-      <SectionHeader title="Recent Student Feedback" subtitle={`${feedbacks.length} entries`} icon="message-square" action={<Badge label="Live" tone="success" icon="trending-up" />} />
-    </View>
-  );
+  const { analytics, options, pagination, items } = data;
+  const active = [filters.teacher, filters.course, filters.rating, filters.recommend, filters.issues, search].filter(Boolean).length;
+  const thisMonth = academyMonthKey();
 
   return (
-    <Screen scroll={false} padded={false}>
-      <FlatList
-        data={feedbacks}
-        keyExtractor={(f) => f._id}
-        renderItem={({ item }) => <FeedbackCard item={item} />}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-        ListHeaderComponent={header}
-        ListEmptyComponent={<EmptyState icon="message-square" title="No feedback available yet." />}
-        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-        initialNumToRender={10}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} colors={[c.primary]} tintColor={c.primary} progressBackgroundColor={c.surface} />}
+    <Screen onRefresh={refresh} refreshing={refreshing}>
+      <T color="muted">Monthly teacher evaluations from students · {rangeLabel(range)}</T>
+      {error ? <Banner tone="danger" title="Could not refresh" message={error} /> : null}
+      {pdfError ? <Banner tone="danger" message={pdfError} onClose={() => setPdfError("")} /> : null}
+
+      <SearchBar value={query} onChangeText={setQuery} placeholder="Search student name or ID…" />
+      <FilterRow>
+        <Select compact title="Period" icon="calendar" value={filters.preset} options={RANGE_PRESETS} onChange={(preset) => change({ preset })} />
+        <Select compact title="Teacher" icon="user" searchable value={filters.teacher} options={[{ value: "", label: "All teachers" }, ...options.teachers.map((t) => ({ value: t.id, label: t.name }))]} onChange={(teacher) => change({ teacher })} containerStyle={{ maxWidth: 220 }} />
+        <Select compact title="Course" icon="book-open" searchable value={filters.course} options={[{ value: "", label: "All courses" }, ...options.courses.map((x) => ({ value: x.id, label: x.name }))]} onChange={(course) => change({ course })} containerStyle={{ maxWidth: 220 }} />
+        <Select compact title="Overall score" icon="star" value={filters.rating} options={RATING_OPTIONS} onChange={(rating) => change({ rating })} />
+        <Select compact title="Would recommend" icon="thumbs-up" value={filters.recommend} options={RECOMMEND_OPTIONS} onChange={(recommend) => change({ recommend })} />
+        <Chip label="With concerns" icon="alert-triangle" selected={filters.issues} onPress={() => change({ issues: !filters.issues })} />
+        <Select compact title="Sort" icon="bar-chart" value={filters.sort} options={SORT_OPTIONS} onChange={(sort) => change({ sort })} />
+      </FilterRow>
+      {filters.preset === "custom" ? (
+        <Card padding={12} style={{ gap: 8 }}>
+          <T variant="label" color="faint">
+            From
+          </T>
+          <MonthPicker value={filters.from} max={filters.to} onChange={(from) => change({ from })} />
+          <T variant="label" color="faint">
+            To
+          </T>
+          <MonthPicker value={filters.to} min={filters.from} max={thisMonth} onChange={(to) => change({ to })} />
+        </Card>
+      ) : null}
+      {active > 0 || filters.preset !== "all" ? <Button title={active ? `Reset filters (${active})` : "Reset filters"} icon="rotate-ccw" variant="ghost" size="sm" onPress={reset} /> : null}
+      {filters.teacher ? <Button title="Teacher summary PDF" icon="file-text" variant="outline" loading={pdfBusy === filters.teacher} disabled={!!pdfBusy} onPress={() => void makePdf(filters.teacher)} /> : null}
+
+      <FeedbackCharts analytics={analytics} />
+      <FeedbackRanking kind="teacher" rows={analytics.teachers} onSelect={(teacher) => change({ teacher })} onPdf={(id) => void makePdf(id)} pdfBusy={pdfBusy} />
+      <FeedbackRanking kind="course" rows={analytics.courses} onSelect={(course) => change({ course })} />
+      <Banner
+        tone="info"
+        message="Students rate their teacher once a month per course. The teacher PDF covers the chosen period and leaves student names out, so it can be shared with the teacher. Teachers see their own anonymous summary in the teacher portal once they have at least 3 evaluations."
+      />
+
+      <SectionHeader title="All evaluations" subtitle={`${formatNumber(pagination.total)} matching · tap one to read everything the student wrote`} icon="message-square" />
+      {loading ? <SkeletonList count={3} /> : null}
+      {!loading && items.length === 0 ? <EmptyState icon="message-square" title="No evaluations match these filters" message="Try a longer period or reset the filters." /> : null}
+      {loading ? null : items.map((item) => <EvaluationCard key={item._id} item={item} onOpen={open} />)}
+      {pagination.totalPages > 1 ? <Pagination page={pagination.page} totalPages={pagination.totalPages} total={pagination.total} onChange={setPage} /> : null}
+
+      <FeedbackSheet
+        item={selected}
+        visible={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        onDeleted={() => {
+          setSheetOpen(false);
+          void reload();
+        }}
       />
     </Screen>
   );

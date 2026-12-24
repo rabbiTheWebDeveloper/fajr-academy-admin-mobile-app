@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { academyDateKey, academyMonthKey, formatDate, shiftDateKey, shiftMonthKey } from "@/lib/format";
 import { Button, Chip, DateField, FilterRow, Row, Select, Sheet, T, type Option } from "@/ui";
 import type { DueFollowUpCounts } from "@/screens/students/parts/FollowUpSheets";
-import { STATUS_OPTIONS, byName, currentMonthLabel, formatRoleLabel, isCrmOrSalesUser, monthChoices, type CourseLite, type TeacherLite, type UserLite } from "@/screens/students/parts/shared";
+import { STATUS_OPTIONS, byName, currentMonthLabel, formatRoleLabel, isCrmOrSalesUser, monthChoices, type CountryOption, type CourseLite, type TeacherLite, type UserLite } from "@/screens/students/parts/shared";
 
 /** The list filters the website keeps in the URL */
 export interface StudentFilters {
@@ -13,6 +13,8 @@ export interface StudentFilters {
   paymentStatus: string;
   teacherFilter: string;
   crmFilter: string;
+  /** Country code of the student's phone number (WhatsApp number when there is no phone) */
+  country: string;
   fromDate: string;
   toDate: string;
   /** Only set when another page opens the list for one course (the website's courses page links /students?courseId=) */
@@ -29,6 +31,7 @@ export const defaultFilters = (): StudentFilters => ({
   paymentStatus: "",
   teacherFilter: "",
   crmFilter: "",
+  country: "",
   fromDate: "",
   toDate: "",
   courseId: "",
@@ -46,6 +49,8 @@ interface Props {
   onReset: () => void;
   /** The due follow-up counts the list reply carries, for the quick chips */
   dueCounts?: DueFollowUpCounts;
+  /** Only the countries existing students have; the list reply carries them */
+  countries?: CountryOption[];
 }
 
 const FOLLOW_UP_OPTIONS: Option[] = [
@@ -77,7 +82,7 @@ const PAYMENT_OPTIONS: Option[] = [
 ];
 
 /** Status, month, payment, teacher and CRM pickers in one sideways row, and the created-date range in a sheet */
-export function FilterBar({ filters, onChange, teachers, users, courses, showReset, onReset, dueCounts }: Props) {
+export function FilterBar({ filters, onChange, teachers, users, courses, showReset, onReset, dueCounts, countries }: Props) {
   const [datesOpen, setDatesOpen] = useState(false);
   const current = currentMonthLabel();
 
@@ -109,6 +114,13 @@ export function FilterBar({ filters, onChange, teachers, users, courses, showRes
     [users]
   );
 
+  const countryOptions = useMemo<Option[]>(() => {
+    const list = (countries ?? []).map((country) => ({ value: country.code, label: `${country.name} (${country.count})` }));
+    // A country no student has any more still shows as selected
+    if (filters.country && !list.some((country) => country.value === filters.country)) list.push({ value: filters.country, label: countries ? `${filters.country} (0)` : filters.country });
+    return [{ value: "", label: "All Countries" }, ...list];
+  }, [countries, filters.country]);
+
   const dateLabel =
     filters.fromDate || filters.toDate ? `${filters.fromDate ? formatDate(filters.fromDate, "dayMonth") : "…"} → ${filters.toDate ? formatDate(filters.toDate, "dayMonth") : "…"}` : "Created date";
   const courseName = filters.courseId ? courses.find((c) => c._id === filters.courseId)?.title || "Selected course" : "";
@@ -131,6 +143,7 @@ export function FilterBar({ filters, onChange, teachers, users, courses, showRes
         <Select compact value={filters.paymentStatus} options={PAYMENT_OPTIONS} onChange={(paymentStatus) => onChange({ paymentStatus })} title="Payment" icon="credit-card" containerStyle={{ minWidth: 150 }} />
         <Select compact value={filters.teacherFilter} options={teacherOptions} onChange={(teacherFilter) => onChange({ teacherFilter })} title="Teacher" icon="user" searchable containerStyle={{ minWidth: 160, maxWidth: 220 }} />
         <Select compact value={filters.crmFilter} options={crmOptions} onChange={(crmFilter) => onChange({ crmFilter })} title="CRM In Charge" icon="briefcase" searchable containerStyle={{ minWidth: 160, maxWidth: 220 }} />
+        <Select compact value={filters.country} options={countryOptions} onChange={(country) => onChange({ country })} title="Country" icon="globe" searchable containerStyle={{ minWidth: 150, maxWidth: 220 }} />
         <Select compact value={filters.followUpFilter} options={FOLLOW_UP_OPTIONS} onChange={(followUpFilter) => onChange({ followUpFilter })} title="Follow-up" icon="message-square" containerStyle={{ minWidth: 160 }} />
         <Select compact value={filters.dueFollowUpFilter} options={DUE_FOLLOW_UP_OPTIONS} onChange={(dueFollowUpFilter) => onChange({ dueFollowUpFilter })} title="Due Follow-up" icon="bell" containerStyle={{ minWidth: 170 }} />
         {showReset ? <Chip label="Reset Filters" icon="rotate-ccw" onPress={onReset} /> : null}

@@ -18,6 +18,7 @@ import { LeadCard, type LeadCardActions } from "@/screens/leads/parts/LeadCard";
 import { LeadDetailsSheet } from "@/screens/leads/parts/LeadDetailsSheet";
 import { LeadFilterBar } from "@/screens/leads/parts/LeadFilterBar";
 import { LeadFormSheet } from "@/screens/leads/parts/LeadFormSheet";
+import { MetaCapiSheet } from "@/screens/leads/parts/MetaCapiSheet";
 import { SourcePie } from "@/screens/leads/parts/SourcePie";
 import { StatusSheet } from "@/screens/leads/parts/StatusSheet";
 import { useTheme } from "@/theme/ThemeContext";
@@ -64,6 +65,7 @@ export default function LeadsScreen() {
   const [formTarget, setFormTarget] = useState<"add" | Lead | null>(null);
   const [details, setDetails] = useState<{ lead: Lead; tab: DetailsTab } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [metaOpen, setMetaOpen] = useState(false);
 
   const applied = useMemo(() => ({ ...filters, search }), [filters, search]);
   const { data, loading, refreshing, error, refresh, reload, retry } = useFetch<LeadListReply>("/api/leads", buildListParams(applied, activeTab, page), {
@@ -258,6 +260,7 @@ export default function LeadsScreen() {
         <T variant="small" color="muted" style={{ flex: 1 }}>
           Track student inquiries, conversions, trials, and follow-ups.
         </T>
+        <IconButton icon="radio" size={40} color={c.primary} accessibilityLabel="Meta CAPI: server-side lead tracking" onPress={() => setMetaOpen(true)} />
         <IconButton icon="refresh-cw" size={40} accessibilityLabel="Refresh leads" disabled={refreshing || loading} onPress={() => void refresh()} />
         <IconButton icon="download" size={40} color={c.success} accessibilityLabel="Export CSV" disabled={exporting || !data} onPress={() => void exportCsv()} />
       </Row>
@@ -380,6 +383,8 @@ export default function LeadsScreen() {
           void openLeadById(id);
         }}
       />
+
+      <MetaCapiSheet visible={metaOpen} onClose={() => setMetaOpen(false)} />
 
       <LeadDetailsSheet
         lead={details?.lead ?? null}

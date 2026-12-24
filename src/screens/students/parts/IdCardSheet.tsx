@@ -4,6 +4,7 @@ import { Pressable, View, useWindowDimensions } from "react-native";
 import { errorMessage } from "@/api/client";
 import { tapFeedback } from "@/lib/device";
 import { printHtml, shareHtmlAsPdf } from "@/lib/files";
+import { printablePhotoUrl } from "@/lib/id-card-photo";
 import { useTheme } from "@/theme/ThemeContext";
 import { Button, Sheet, T, toast } from "@/ui";
 import { IdCardBack, IdCardFront } from "@/screens/students/parts/IdCard";
@@ -29,8 +30,9 @@ export function IdCardSheet({ model, onClose }: { model: IdCardModel; onClose: (
     if (busy) return;
     setBusy(job);
     try {
-      if (job === "print") await printHtml(idCardHtml(model, ["front", "back"]));
-      else await shareHtmlAsPdf(idCardHtml(model, [job]), idCardFileName(model, job));
+      const card = { ...model, photoUrl: await printablePhotoUrl(model.photoUrl) };
+      if (job === "print") await printHtml(idCardHtml(card, ["front", "back"]));
+      else await shareHtmlAsPdf(idCardHtml(card, [job]), idCardFileName(model, job));
     } catch (e) {
       toast.error(errorMessage(e, job === "print" ? "Failed to print ID card. Please try again." : "Failed to download ID card. Please try again."));
     } finally {

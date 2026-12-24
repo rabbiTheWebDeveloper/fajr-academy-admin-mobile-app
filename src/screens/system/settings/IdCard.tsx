@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Image, Text, View } from "react-native";
 import Feather from "@expo/vector-icons/Feather";
 
 import { absoluteUrl } from "@/api/client";
+import { CARD_ACCENT_COLOR, CARD_DESIGNATION_COLOR, CARD_TEXT_BOTTOM, CARD_TEXT_PADDING, CARD_TEXT_TOP, idCardPhotoUrl } from "@/lib/id-card-photo";
 import { cardText, type CardProfile } from "@/screens/system/settings/types";
 import { lightPalette } from "@/theme/palette";
 
@@ -20,8 +21,9 @@ const shadow = { textShadowColor: "rgba(0,0,0,0.45)", textShadowOffset: { width:
  */
 export function IdCard({ profile, side, width }: { profile: CardProfile; side: "front" | "back"; width: number }) {
   const s = width / CARD_WIDTH;
-  const [photoFailed, setPhotoFailed] = useState(false);
-  useEffect(() => setPhotoFailed(false), [profile.avatar]);
+  // The face-centred crop first, then the original photo, then the person outline
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const photo = profile.avatar ? [idCardPhotoUrl(profile.avatar), profile.avatar].find((url) => !failed.includes(url)) : undefined;
   const text = cardText(profile);
   const frame = { width, height: CARD_HEIGHT * s, borderRadius: 24 * s, overflow: "hidden" as const, backgroundColor: lightPalette.navy };
 
@@ -37,17 +39,32 @@ export function IdCard({ profile, side, width }: { profile: CardProfile; side: "
     <View style={frame} accessibilityLabel={`ID card, front side: ${text.fullName}, ${text.designation}, ID ${text.id}, blood group ${text.bloodGroup}`}>
       <Image source={{ uri: absoluteUrl(FRONT_TEMPLATE) }} resizeMode="cover" style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%" }} />
       <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 250 * s, overflow: "hidden", alignItems: "center", justifyContent: "center", backgroundColor: lightPalette.surfaceAlt }}>
-        {profile.avatar && !photoFailed ? (
-          <Image source={{ uri: profile.avatar }} resizeMode="cover" onError={() => setPhotoFailed(true)} style={{ width: "100%", height: "100%" }} />
+        {photo ? (
+          <Image key={photo} source={{ uri: photo }} resizeMode="cover" onError={() => setFailed((prev) => [...prev, photo])} style={{ width: "100%", height: "100%" }} />
         ) : (
           <Feather name="user" size={112 * s} color={lightPalette.textFaint} />
         )}
       </View>
-      <View style={{ position: "absolute", top: 258 * s, left: 0, right: 0, bottom: 0, paddingHorizontal: 16 * s, alignItems: "center" }}>
-        <Text numberOfLines={1} adjustsFontSizeToFit style={[{ color: "#ffffff", fontSize: text.nameSize * s, fontWeight: "900", letterSpacing: 0.5 * s, textAlign: "center" }, shadow]}>
+      <View style={{ position: "absolute", top: CARD_TEXT_TOP * s, left: 0, right: 0, bottom: CARD_TEXT_BOTTOM * s, paddingHorizontal: CARD_TEXT_PADDING * s, alignItems: "center" }}>
+        <Text allowFontScaling={false} style={[{ color: "#ffffff", fontSize: text.nameSize * s, lineHeight: text.nameSize * 1.15 * s, fontWeight: "900", letterSpacing: 0.5 * s, textAlign: "center" }, shadow]}>
           {text.fullName}
         </Text>
-        <Text numberOfLines={1} style={[{ color: "#ffffff", fontSize: 13 * s, fontWeight: "700", letterSpacing: 2 * s, marginTop: 12 * s, textAlign: "center" }, shadow]}>
+        <View style={{ width: 40 * s, height: 3 * s, borderRadius: 2 * s, marginTop: 10 * s, backgroundColor: CARD_ACCENT_COLOR }} />
+        <Text
+          allowFontScaling={false}
+          style={[
+            {
+              color: CARD_DESIGNATION_COLOR,
+              fontSize: text.designationSize * s,
+              lineHeight: text.designationSize * 1.35 * s,
+              fontWeight: "700",
+              letterSpacing: text.designationSize * text.designationSpacing * s,
+              marginTop: 10 * s,
+              textAlign: "center",
+            },
+            shadow,
+          ]}
+        >
           {text.designation}
         </Text>
         <Text style={[{ color: "#ffffff", fontSize: 15 * s, fontWeight: "700", letterSpacing: 0.8 * s, marginTop: 16 * s }, shadow]}>ID: {text.id}</Text>
