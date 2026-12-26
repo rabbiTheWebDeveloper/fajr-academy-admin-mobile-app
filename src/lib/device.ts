@@ -41,6 +41,25 @@ export async function openInApp(pathOrUrl: string): Promise<void> {
   }
 }
 
+/** The academy's privacy policy. Google Play requires this link inside the app as well as on the store page. */
+export const PRIVACY_POLICY_URL = "https://fajracademy.io/privacy-policy";
+
+const PLAY_PACKAGE = "io.fajracademy.admin";
+/** This app's page on Google Play, for sharing */
+export const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${PLAY_PACKAGE}`;
+
+/**
+ * Opens this app's page in the Play Store app, or in the browser on a phone without it. Google Play does not allow
+ * its apps to update themselves any other way, so updates must never link to an APK file.
+ */
+export async function openPlayStore(): Promise<void> {
+  try {
+    await Linking.openURL(`market://details?id=${PLAY_PACKAGE}`);
+  } catch {
+    await openExternal(PLAY_STORE_URL);
+  }
+}
+
 export function callPhone(number: string): Promise<boolean> {
   return openExternal(`tel:${number.replace(/[^\d+]/g, "")}`);
 }

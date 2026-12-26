@@ -62,7 +62,7 @@ export default function TeacherStudentsScreen() {
     setAssignOpen(true);
   }, []);
   const onUnassign = useCallback((s: AssignedStudent) => setUnassignTarget(s), []);
-  const onUnassignHistory = useCallback((h: HistoryEntry) => setUnassignTarget(h.student), []);
+  const onUnassignHistory = useCallback((h: HistoryEntry) => setUnassignTarget(h.assignedAt && !h.student.assignedAt ? { ...h.student, assignedAt: h.assignedAt } : h.student), []);
   const onReassign = useCallback(
     (h: HistoryEntry) => {
       setPreset({ student: h.student, note: `Re-assigned back to ${teacherName || "teacher"}` });
@@ -188,7 +188,7 @@ export default function TeacherStudentsScreen() {
         {body}
       </Screen>
       <AssignStudentSheet visible={assignOpen} teacherId={id} teacherName={teacherName} preset={preset} onClose={() => setAssignOpen(false)} onDone={() => void reload()} />
-      <UnassignStudentSheet target={unassignTarget} teacherId={id} onClose={() => setUnassignTarget(null)} onDone={() => void reload()} />
+      <UnassignStudentSheet target={unassignTarget} teacherId={id} teacherName={teacherName} onClose={() => setUnassignTarget(null)} onDone={() => void reload()} />
     </>
   );
 }

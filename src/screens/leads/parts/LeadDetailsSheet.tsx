@@ -167,6 +167,7 @@ export function LeadDetailsSheet({ lead, tab, onTab, onClose, onEdit, onChanged 
                   </View>
                 ),
               },
+              { label: "Client Email", value: lead.clientEmail ? <T variant="bodyStrong" selectable>{lead.clientEmail}</T> : "Not specified" },
               { label: "Trial Class Scheduled", value: formatDateTime(lead.trialClassDate) },
               {
                 label: "Follow-up Statistics",

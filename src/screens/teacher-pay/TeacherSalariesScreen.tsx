@@ -8,7 +8,7 @@ import { useFetch } from "@/lib/hooks";
 import { useNav } from "@/navigation/nav";
 import { ActionMenu, Button, ButtonRow, Card, EmptyState, ErrorState, Fab, Screen, SearchBar, Select, SkeletonList, SkeletonTiles, StatTile, T, TileGrid, confirmAsync, toast, type ActionItem, type Option } from "@/ui";
 import { whatsappNumber } from "@/screens/teacher-pay/lib/money";
-import { formFromSalary, monthLabel, newSalaryForm, previousMonthKey, type SalaryForm } from "@/screens/teacher-pay/lib/salary-form";
+import { formFromSalary, monthLabel, newSalaryForm, previousMonthKey, salaryPayload, type SalaryForm } from "@/screens/teacher-pay/lib/salary-form";
 import type { SalaryMutationReply, TeacherChoicesReply, TeacherSalariesReply, TeacherSalaryRecord } from "@/screens/teacher-pay/lib/types";
 import { ListShell } from "@/screens/teacher-pay/parts/ListShell";
 import SalaryFormSheet from "@/screens/teacher-pay/parts/SalaryFormSheet";
@@ -96,8 +96,8 @@ export default function TeacherSalariesScreen() {
     setServerError("");
     try {
       const reply = isEdit
-        ? await api.patch<SalaryMutationReply>("/api/admin/teacher-salary", { salaryId: formState.salary?._id, ...form })
-        : await api.post<SalaryMutationReply>("/api/admin/teacher-salary", form);
+        ? await api.patch<SalaryMutationReply>("/api/admin/teacher-salary", { salaryId: formState.salary?._id, ...salaryPayload(form) })
+        : await api.post<SalaryMutationReply>("/api/admin/teacher-salary", salaryPayload(form));
       if (reply.success === false) throw new Error(reply.message || "Failed to save salary record");
       toast.success(isEdit ? "Salary record updated successfully!" : "Salary record created successfully!");
       setFormOpen(false);

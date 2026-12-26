@@ -83,6 +83,16 @@ export interface Student {
   followUpSummary?: FollowUpSummary | null;
   /** Fee due follow-ups in short (the list adds it) */
   dueFollowUpSummary?: DueFollowUpSummary | null;
+  /** The lead this student came from, matched by phone number (the list adds it) */
+  leadAttribution?: { clientNumber?: string; leadSource?: string } | null;
+  /** A Purchase event was sent to Meta for this student */
+  metaPurchaseTracked?: boolean;
+}
+
+export interface CountryOption {
+  code: string;
+  name: string;
+  count: number;
 }
 
 export interface StudentsReply {
@@ -93,6 +103,8 @@ export interface StudentsReply {
   page?: number;
   totalPages?: number;
   dueFollowUpCounts?: DueFollowUpCounts;
+  /** The countries existing students have, from their phone numbers */
+  countryOptions?: CountryOption[];
 }
 
 export interface StudentReply {

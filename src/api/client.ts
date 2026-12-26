@@ -4,6 +4,18 @@ import Constants from "expo-constants";
 import { Session } from "@/api/session";
 
 /**
+ * Sent with every request: the server knows this is the Fajr Admin app and which build. A build older than the
+ * website's minimum (src/lib/admin-app-release.ts there) is answered with HTTP 426 and an update message.
+ */
+export const ADMIN_APP_VERSION_CODE = Number(Constants.expoConfig?.android?.versionCode ?? 0);
+let onUpdateRequired: (() => void) | null = null;
+/** The update popup listens here: a 426 reply means this build is below the website's minimum */
+export function setUpdateRequiredHandler(handler: (() => void) | null) {
+  onUpdateRequired = handler;
+}
+const ADMIN_APP_HEADERS: Record<string, string> = Platform.OS === "web" ? {} : { "X-Fajr-Admin-App": String(ADMIN_APP_VERSION_CODE) };
+
+/**
  * The one door to the Fajr Academy server (the same /api routes the website uses).
  *
  *   const data = await api.get<{ success: boolean; items: Item[] }>("/api/student-portal/classes", { month: "2026-11" });
@@ -149,7 +161,7 @@ export async function apiRaw<T = any>(path: string, options: RequestOptions = {}
   // the address only: without this a Refresh could show old numbers, and after a sign-out the next account on the
   // same phone could be shown the previous one's cached reply. (A header, not fetch's `cache` option: on Android
   // that option adds an "_=" query parameter that some routes would read as a filter.)
-  const headers: Record<string, string> = { Accept: "application/json", "Cache-Control": "no-store", ...(extraHeaders ?? {}) };
+  const headers: Record<string, string> = { Accept: "application/json", "Cache-Control": "no-store", ...ADMIN_APP_HEADERS, ...(extraHeaders ?? {}) };
   if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
   const mode = Session.mode();
@@ -192,6 +204,8 @@ export async function apiRaw<T = any>(path: string, options: RequestOptions = {}
   } catch {
     data = null;
   }
+
+  if (response.status === 426) onUpdateRequired?.();
 
   let refused = false;
   if (response.status === 401 && !keepSessionOn401 && (token || mode === "jar")) {

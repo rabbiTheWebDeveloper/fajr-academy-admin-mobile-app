@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { errorMessage } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
 import { useFetch } from "@/lib/hooks";
+import { useNav } from "@/navigation/nav";
 import { ActionMenu, Banner, Button, ButtonRow, EmptyState, ErrorState, Fab, Pagination, Row, Screen, SkeletonList, T, toast } from "@/ui";
 import FinanceFilters from "@/screens/finance/finance/FinanceFilters";
 import FinanceSummary from "@/screens/finance/finance/FinanceSummary";
@@ -27,7 +28,7 @@ import {
   type Payment,
   type Segment,
 } from "@/screens/finance/lib/finance-shared";
-import { makeInvoice } from "@/screens/finance/lib/invoice";
+import { loadBatch, makeInvoice } from "@/screens/finance/lib/invoice";
 import { savePaymentChange, updatePayment } from "@/screens/finance/lib/payment-api";
 import { formatCount } from "@/screens/finance/lib/plain-format";
 
@@ -68,6 +69,7 @@ const PRINT_ERROR = "Could not update the printed mark.";
 
 /** Finance & Billing (website /finance): record payments, follow what is collected and still due, and print invoices */
 export default function FinanceScreen() {
+  const nav = useNav();
   const { user } = useAuth();
   // The website offers the Excel import to the super-admin role only, and its API checks the same
   const isSuperAdmin = user?.role === "super-admin";
@@ -136,10 +138,14 @@ export default function FinanceScreen() {
 
   /** Makes the invoice and, the first time, remembers that the receipt was printed */
   const invoiceFor = useCallback(
-    async (payment: Payment, print: boolean) => {
-      await makeInvoice(payment, print);
-      if (payment.print) return;
+    async (payment: Payment, print: boolean, combined = false) => {
+      const batch = combined && payment.batchId ? await loadBatch(payment.batchId) : [];
+      await makeInvoice(payment, print, batch);
+      // The combined receipt covers the other months too
+      const others = batch.filter((item) => item._id !== payment._id && !item.print);
+      if (payment.print && others.length === 0) return;
       try {
+        await Promise.all(others.map((item) => updatePayment(item._id, { print: true }, PRINT_ERROR)));
         // Read back through the photo rule, never the PUT reply as it is: the reply skips it (see payment-api.ts)
         const updated = await updatePayment(payment._id, { print: true }, PRINT_ERROR);
         setSelected((current) => (current?._id === payment._id ? (updated ?? { ...current, print: true }) : current));
@@ -222,6 +228,7 @@ export default function FinanceScreen() {
             disabled={total === 0}
             onPress={() => setExportOpen(true)}
           />
+          <Button title="Manual invoice" icon="edit-3" variant="outline" size="sm" onPress={() => nav.go("ManualInvoice")} />
           {isSuperAdmin ? <Button title="Import Excel" icon="upload" variant="outline" size="sm" onPress={() => setImportOpen(true)} /> : null}
         </ButtonRow>
 

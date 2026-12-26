@@ -30,6 +30,8 @@ export interface TeacherFinancialSummary {
   totalClasses: number;
   remainingClasses: number;
   unscheduledStudents: number;
+  /** Classes done with students who were another teacher's that month: not counted */
+  substituteClasses?: number;
   progressPct: number | null;
   earnedPct: number | null;
 }
@@ -92,7 +94,7 @@ export function TeacherFinancialCards({ summary, month, scope, onMonthChange, on
           gradient="amber"
           onPress={() => onScopeChange(scope === "month-assigned" ? "month-active" : "month-assigned")}
         />
-        <StatTile label="Earned So Far" value={formatMoney(s?.earnedSoFar ?? 0)} sub={s?.earnedPct != null ? `${s.earnedPct}% earned · by classes done` : "by classes completed"} icon="trending-up" gradient="emerald" />
+        <StatTile label="Earned So Far" value={formatMoney(s?.earnedSoFar ?? 0)} sub={`${s?.earnedPct != null ? `${s.earnedPct}% earned · ` : ""}${scope === "month-assigned" ? "new students, fixed salaries left out" : "by classes completed"}`} icon="trending-up" gradient="emerald" />
         <StatTile label="Salary (Full Month)" value={formatMoney(s?.fullMonthSalary ?? 0)} sub={`Left ${formatMoney(remainingSalary)} · 100% routine`} icon="briefcase" gradient="violet" />
       </TileGrid>
       <View style={{ gap: 6 }}>
@@ -108,7 +110,8 @@ export function TeacherFinancialCards({ summary, month, scope, onMonthChange, on
         <T variant="caption" color="muted">
           {(s?.remainingClasses ?? 0).toLocaleString("en-US")} left
           {extra > 0 ? ` · +${extra} extra` : ""}
-          {(s?.unscheduledStudents ?? 0) > 0 ? ` · ${s?.unscheduledStudents} unscheduled` : ""} · {s?.teachersWithStudents ?? 0} teachers with students
+          {(s?.unscheduledStudents ?? 0) > 0 ? ` · ${s?.unscheduledStudents} unscheduled` : ""}
+          {(s?.substituteClasses ?? 0) > 0 ? ` · ${s?.substituteClasses} substitute` : ""} · {s?.teachersWithStudents ?? 0} teachers with students
         </T>
       </View>
     </Col>

@@ -8,7 +8,7 @@ import { useNav } from "@/navigation/nav";
 import { useTheme } from "@/theme/ThemeContext";
 import { Badge, Button, ButtonRow, Card, Col, EmptyState, ErrorState, Fab, IconButton, InfoGrid, MonthPicker, Row, Screen, Select, SectionHeader, Sheet, SkeletonList, T, toast } from "@/ui";
 import { pickAndUploadSalaries, shareUploadTemplate, type BulkUploadResult } from "@/screens/teacher-pay/reports/bulk";
-import { formFromReportRow, newSalaryForm, type SalaryForm } from "@/screens/teacher-pay/lib/salary-form";
+import { formFromReportRow, newSalaryForm, salaryPayload, type SalaryForm } from "@/screens/teacher-pay/lib/salary-form";
 import type { SalaryMutationReply, SalaryReportReply, SalaryReportRow, TeacherChoicesReply } from "@/screens/teacher-pay/lib/types";
 import { ListShell } from "@/screens/teacher-pay/parts/ListShell";
 import SalaryFormSheet from "@/screens/teacher-pay/parts/SalaryFormSheet";
@@ -98,7 +98,7 @@ export default function TeacherSalaryReportsScreen() {
     setSubmitting(true);
     setServerError("");
     try {
-      const reply = await api.post<SalaryMutationReply>("/api/admin/teacher-salary", form);
+      const reply = await api.post<SalaryMutationReply>("/api/admin/teacher-salary", salaryPayload(form));
       if (reply.success === false) throw new Error(reply.message || "Failed to save salary record");
       toast.success("Salary record created successfully as pending!");
       setFormOpen(false);

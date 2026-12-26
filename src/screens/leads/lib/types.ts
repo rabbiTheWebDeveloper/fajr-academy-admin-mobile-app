@@ -32,6 +32,7 @@ export interface Lead {
   _id: string;
   clientNumber: string;
   clientName?: string;
+  clientEmail?: string;
   leadSource: LeadSource;
   crmInChargeId?: LeadUser | null;
   leadAddedBy?: LeadUser | null;
@@ -97,6 +98,7 @@ export type DetailsTab = "overview" | "history";
 export interface LeadWritePayload {
   clientNumber: string;
   clientName: string;
+  clientEmail: string;
   leadSource: LeadSource;
   crmInChargeId: string | null;
   status: LeadStatus;

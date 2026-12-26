@@ -150,31 +150,70 @@ async function loadSchedule(studentMongoId: string | undefined): Promise<Receipt
   }
 }
 
-function buildReceipt(txn: Payment, schedule: ReceiptSchedule | null): { html: string; fileName: string } {
-  const rawStatus = (txn.status || "pending").toLowerCase();
+/** One line of the fee table */
+export interface ReceiptItem {
+  particulars: string;
+  month: string;
+  amount: number;
+  /** Taken off the amount and printed in the scholarship column */
+  scholarship?: number;
+}
+
+/** Everything the receipt prints */
+export interface ReceiptData {
+  status: string;
+  invoiceNo: string;
+  mrNo: string;
+  /** "YYYY-MM-DD" */
+  dateKey: string;
+  studentName: string;
+  studentId: string;
+  teacherName: string;
+  routine: string;
+  items: ReceiptItem[];
+}
+
+/** A recorded payment (or the months of one payment made for several) as a receipt */
+function receiptFromPayment(txn: Payment, schedule: ReceiptSchedule | null, batch: Payment[]): ReceiptData {
+  const invoiceNo = txn.invoiceId || txn.transactionId || `INV-${String(txn._id || "").slice(-8).toUpperCase()}`;
+  const issuedAt = new Date(txn.createdAt || Date.now());
+  const targetMonth = txn.month || formatMonthKey(academyMonthKey(issuedAt), true);
+  const student = txn.student ?? null;
+  const feeLabel = (payment: Payment) => ((payment.type || "").toLowerCase().includes("admission") ? "Admission Fee" : txn.course?.title || "Tuition Fee");
+  return {
+    status: txn.status,
+    invoiceNo,
+    mrNo: txn.mrNumber || invoiceNo,
+    dateKey: academyDateKey(issuedAt),
+    studentName: student?.fullName || "Valued Student",
+    // The website prints a made-up "STU-001" / "SAT, SUN, MON" when these are unknown; a receipt must not, so a dash stands in
+    studentId: student?.studentId || "—",
+    teacherName: schedule?.teacher?.fullName || student?.teacherInfo?.name || "—",
+    routine: routineDays(schedule) || "—",
+    // Payments carry no discount field, so a line is its full amount
+    items: (batch.length > 1 ? batch : [txn]).map((item) => ({ particulars: feeLabel(item), month: item.month || targetMonth, amount: Number(item.amount || 0) })),
+  };
+}
+
+/** The receipt as a one-page document. Several lines make the slip taller, as on the website. */
+export function buildReceipt(data: ReceiptData): { html: string; fileName: string } {
+  const { invoiceNo, mrNo, studentName, studentId, teacherName, routine, items } = data;
+  const rawStatus = (data.status || "pending").toLowerCase();
   const isPaid = ["completed", "approved", "paid"].includes(rawStatus);
   const isPending = rawStatus === "pending" || rawStatus === "in_review";
   const statusLabel = isPaid ? "PAID" : isPending ? "PENDING" : "UNPAID";
 
-  // Payments carry no discount field, so the total is the amount (the website subtracts a discount that is always 0)
-  const totalDue = Math.max(0, Number(txn.amount || 0));
-
-  const invoiceNo = txn.invoiceId || txn.transactionId || `INV-${String(txn._id || "").slice(-8).toUpperCase()}`;
-  const mrNo = txn.mrNumber || invoiceNo;
-  const issuedAt = new Date(txn.createdAt || Date.now());
-  const [year, month, day] = academyDateKey(issuedAt).split("-");
+  const netOf = (item: ReceiptItem) => Math.max(0, item.amount - (item.scholarship ?? 0));
+  const totalDue = items.reduce((sum, item) => sum + netOf(item), 0);
+  const [year, month, day] = data.dateKey.split("-");
   const issueDate = `${day}-${month}-${year}`;
-  const targetMonth = txn.month || formatMonthKey(academyMonthKey(issuedAt), true);
 
-  const student = txn.student ?? null;
-  const studentName = student?.fullName || "Valued Student";
-  // The website prints a made-up "STU-001" / "SAT, SUN, MON" when these are unknown; a receipt must not, so a dash stands in
-  const studentId = student?.studentId || "—";
-  const teacherName = schedule?.teacher?.fullName || student?.teacherInfo?.name || "—";
-  const routine = routineDays(schedule) || "—";
+  const multi = items.length > 1;
+  const rowH = multi ? 7 : 8;
+  /** How much taller the slip is than the one-line receipt */
+  const extraH = multi ? items.length * rowH - 8 : 0;
+  const pageH = PAGE_H + extraH;
 
-  const courseTitle = txn.course?.title || "Tuition Fee";
-  const feeLabel = (txn.type || "").toLowerCase().includes("admission") ? "Admission Fee" : courseTitle;
   const amountStr = groupWestern(totalDue);
   const words = numberToWords(totalDue);
 
@@ -182,7 +221,7 @@ function buildReceipt(txn: Payment, schedule: ReceiptSchedule | null): { html: s
   const boxX = 40;
   const boxY = 50;
   const boxW = 160;
-  const boxH = 95;
+  const boxH = 95 + extraH;
 
   const body: string[] = [];
 
@@ -218,13 +257,15 @@ function buildReceipt(txn: Payment, schedule: ReceiptSchedule | null): { html: s
   const x3 = xMonth + colMonth;
   const x4 = x3 + colAmount;
   const x5 = boxX + boxW;
+  const rowsEnd = tY + 10 + items.length * rowH;
 
   body.push(svgRect(x1, tY, boxW, 10, { fill: HEADER_GRAY }));
   const rule = (ax: number, ay: number, bx: number, by: number) => svgLine(ax, ay, bx, by, BLACK, 0.2);
-  body.push(rule(x1, tY, x5, tY), rule(x1, tY + 10, x5, tY + 10), rule(x1, tY + 18, x5, tY + 18));
+  body.push(rule(x1, tY, x5, tY), rule(x1, tY + 10, x5, tY + 10));
+  items.forEach((_, index) => body.push(rule(x1, tY + 10 + (index + 1) * rowH, x5, tY + 10 + (index + 1) * rowH)));
   // The total and "in word" rows stop at the scholarship column
-  body.push(rule(x1, tY + 26, x4, tY + 26), rule(x1, tY + 32, x4, tY + 32));
-  body.push(rule(x2, tY, x2, tY + 18), rule(xMonth, tY, xMonth, tY + 18), rule(x3, tY, x3, tY + 26), rule(x4, tY, x4, tY + 32));
+  body.push(rule(x1, rowsEnd + 8, x4, rowsEnd + 8), rule(x1, rowsEnd + 14, x4, rowsEnd + 14));
+  body.push(rule(x2, tY, x2, rowsEnd), rule(xMonth, tY, xMonth, rowsEnd), rule(x3, tY, x3, rowsEnd + 8), rule(x4, tY, x4, rowsEnd + 14));
 
   const head = (x: number, y: number, text: string, anchor: "start" | "middle" = "middle") => svgText(x, y, text, { size: 10, bold: true, anchor });
   body.push(head(x1 + 2, tY + 6, "SL", "start"));
@@ -234,19 +275,24 @@ function buildReceipt(txn: Payment, schedule: ReceiptSchedule | null): { html: s
   body.push(head(x4 + colScholarship / 2, tY + 4, "Scholarship"));
   body.push(head(x4 + colScholarship / 2, tY + 8, "Amount(Tk)"));
 
-  body.push(svgText(x1 + 2, tY + 15, "1", { size: 10 }));
-  body.push(svgText(x2 + 2, tY + 15, feeLabel, { size: 10, maxWidth: colParticulars - 4 }));
-  body.push(svgText(xMonth + colMonth / 2, tY + 15, targetMonth, { size: 10, anchor: "middle", maxWidth: colMonth - 2 }));
-  body.push(svgText(x4 - 2, tY + 15, amountStr, { size: 10, anchor: "end" }));
+  const size = multi ? 9.5 : 10;
+  items.forEach((item, index) => {
+    const y = tY + 10 + index * rowH + (multi ? 4.8 : 5);
+    body.push(svgText(x1 + 2, y, String(index + 1), { size }));
+    body.push(svgText(x2 + 2, y, item.particulars, { size, maxWidth: colParticulars - 4 }));
+    body.push(svgText(xMonth + colMonth / 2, y, item.month, { size, anchor: "middle", maxWidth: colMonth - 2 }));
+    body.push(svgText(x4 - 2, y, groupWestern(netOf(item)), { size, anchor: "end" }));
+    if (item.scholarship) body.push(svgText(x5 - 2, y, groupWestern(item.scholarship), { size, anchor: "end" }));
+  });
 
-  body.push(svgText(x3 - 5, tY + 23, "Total", { size: 10, bold: true, anchor: "end" }));
-  body.push(svgText(x4 - 2, tY + 23, amountStr, { size: 10, bold: true, anchor: "end" }));
+  body.push(svgText(x3 - 5, rowsEnd + 5, "Total", { size: 10, bold: true, anchor: "end" }));
+  body.push(svgText(x4 - 2, rowsEnd + 5, amountStr, { size: 10, bold: true, anchor: "end" }));
 
-  body.push(svgText(x1 + 2, tY + 30, `In word: ${words}`, { size: 10, maxWidth: x4 - x1 - 4 }));
+  body.push(svgText(x1 + 2, rowsEnd + 12, `In word: ${words}`, { size: 10, maxWidth: x4 - x1 - 4 }));
 
   // Signature caption and the status stamp
-  body.push(svgText(boxX + 5, boxY + 75, "Account Clearance", { size: 10 }));
-  body.push(stampSeal(boxX + boxW - 35, boxY + 65, statusLabel));
+  body.push(svgText(boxX + 5, boxY + 75 + extraH, "Account Clearance", { size: 10 }));
+  body.push(stampSeal(boxX + boxW - 35, boxY + 65 + extraH, statusLabel));
 
   // Left strip: barcode and QR block
   const leftX = 8;
@@ -267,9 +313,10 @@ function buildReceipt(txn: Payment, schedule: ReceiptSchedule | null): { html: s
   const html = buildPdfPage({
     title: `Money Receipt ${invoiceNo}`,
     width: PAGE_W,
-    height: PAGE_H,
+    height: pageH,
     // The slip is 3:2; at 96% of an A4 landscape page it stays on one page with a small margin
-    widthPercent: 96,
+    // (a taller slip is made narrower, so it still fits the page's height)
+    widthPercent: (96 * PAGE_H) / pageH,
     topPercent: 2,
     images: [
       // Faint watermark behind the box, then the letterhead logo (both placed and sized as on the website)
@@ -291,16 +338,27 @@ function buildReceipt(txn: Payment, schedule: ReceiptSchedule | null): { html: s
 
   const safeName = studentName.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 25);
   const safeInvoice = invoiceNo.replace(/[^a-zA-Z0-9\-_]/g, "_");
-  return { html, fileName: `FajrAcademy_Receipt_${safeInvoice}_${safeName}.pdf` };
+  return { html, fileName: `${multi ? "FajrAcademy_MultiMonth_Receipt" : "FajrAcademy_Receipt"}_${safeInvoice}_${safeName}.pdf` };
+}
+
+/** Opens the print dialog, or the share sheet with the PDF */
+export async function deliverReceipt(data: ReceiptData, print: boolean): Promise<void> {
+  const { html, fileName } = buildReceipt(data);
+  if (print) await printHtml(html);
+  else await shareHtmlAsPdf(html, fileName, { landscape: true });
+}
+
+/** The records of one payment that covers several months, for the combined receipt */
+export async function loadBatch(batchId: string): Promise<Payment[]> {
+  const reply = await api.get<{ success?: boolean; payments?: Payment[] }>("/api/payments", { batchId });
+  return reply.payments ?? [];
 }
 
 /**
- * Makes the receipt for one payment. `print` opens the phone's print dialog (the website's "Print" button);
+ * Makes the receipt for one payment, or one receipt for all the months in `batch`. `print` opens the phone's print dialog (the website's "Print" button);
  * otherwise the PDF goes to the share sheet (the website's "Invoice PDF" download).
  */
-export async function makeInvoice(txn: Payment, print: boolean): Promise<void> {
+export async function makeInvoice(txn: Payment, print: boolean, batch: Payment[] = []): Promise<void> {
   const schedule = await loadSchedule(txn.student?._id);
-  const { html, fileName } = buildReceipt(txn, schedule);
-  if (print) await printHtml(html);
-  else await shareHtmlAsPdf(html, fileName, { landscape: true });
+  await deliverReceipt(receiptFromPayment(txn, schedule, batch), print);
 }

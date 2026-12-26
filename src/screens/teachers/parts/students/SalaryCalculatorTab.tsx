@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 
-import { academyMonthKey, formatMonthKey, minutesToTime12 } from "@/lib/format";
+import { academyMonthKey, formatDate, formatMonthKey, minutesToTime12 } from "@/lib/format";
 import { useFetch } from "@/lib/hooks";
 import { useTheme } from "@/theme/ThemeContext";
 import { radius, type Tone } from "@/theme/palette";
 import { Avatar, Badge, Banner, Button, Card, EmptyState, ErrorState, Icon, MonthPicker, Row, SkeletonList, SkeletonTiles, StatTile, T, TileGrid } from "@/ui";
 
+import { SALARY_LOCK_THRESHOLD } from "@/screens/teacher-pay/lib/salary-lock";
 import { calculatorTotals, type CalculatorSalaryType, type CalculatorStudent, type SalaryCalculatorData, type WeeklyClass } from "@/screens/teachers/lib/teacher-salary-calculator";
 import { capitalize, taka } from "@/screens/teachers/parts/helpers";
 import { Meter } from "@/screens/teachers/parts/ui";
@@ -36,6 +37,9 @@ const dayShort = (day: string) => day.charAt(0).toUpperCase() + day.slice(1, 3);
 /** "Mon 2:30 PM" or just "Mon" when the routine has no time for that day */
 const weeklyLabel = (slot: WeeklyClass) => (slot.startMins === null ? dayShort(slot.day) : `${dayShort(slot.day)} ${minutesToTime12(slot.startMins)}`);
 
+/** "2026-11-12" -> "12 Nov 2026" */
+const dateLabel = (key: string) => formatDate(key, "medium");
+
 function rateLabel(salaryType: CalculatorSalaryType, rate: number): string {
   if (salaryType === "per-student-percentage") return `${rate}% of each student's monthly fee`;
   if (salaryType === "per-student-amount") return `${taka(rate)} per student`;
@@ -60,6 +64,7 @@ function NumberBox({ label, value, children, tone }: { label: string; value: str
 
 const StudentRow = React.memo(function StudentRow({ student, perStudent }: { student: CalculatorStudent; perStudent: boolean }) {
   const scheduled = student.totalClasses !== null;
+  const periods = student.periods ?? [];
   const progressTone = student.progress === null ? "neutral" : student.progress >= 100 ? "success" : student.progress >= 50 ? "primary" : "warning";
   return (
     <Card style={{ gap: 10 }} padding={14}>
@@ -76,6 +81,22 @@ const StudentRow = React.memo(function StudentRow({ student, perStudent }: { stu
           </Row>
         </View>
       </Row>
+      {/* The days of the month the student was with the teacher: the month's classes are counted on these days only */}
+      {periods.length > 1 ? (
+        <Row wrap gap={6}>
+          <T variant="caption" color="muted">
+            With this teacher:
+          </T>
+          {periods.map((p, i) => (
+            <Badge key={i} label={`${p.from ? dateLabel(p.from) : "1st"} – ${p.until ? dateLabel(p.until) : "month end"}`} tone="info" icon="calendar" />
+          ))}
+        </Row>
+      ) : student.assignedFrom || student.assignedUntil ? (
+        <Row wrap gap={6}>
+          {student.assignedFrom ? <Badge label={`Assigned: ${dateLabel(student.assignedFrom)}`} tone="info" icon="calendar" /> : null}
+          {student.assignedUntil ? <Badge label={`Until: ${dateLabel(student.assignedUntil)}`} tone="danger" icon="calendar" /> : null}
+        </Row>
+      ) : null}
       {student.weekly.length === 0 ? (
         <Badge label="No weekly schedule set" tone="warning" icon="clock" />
       ) : (
@@ -93,14 +114,22 @@ const StudentRow = React.memo(function StudentRow({ student, perStudent }: { stu
         <NumberBox label="Classes Done" value={`${student.doneClasses} / ${scheduled ? student.totalClasses : "—"}`}>
           <Meter pct={student.progress ?? 0} tone={progressTone} height={6} min={0} />
           <T variant="caption" color="muted">
-            {scheduled ? `${student.progress}% · ${student.remainingClasses} left` : "Total unknown"}
+            {!scheduled ? "Total unknown" : student.progress === null ? "No class after the assign date" : `${student.progress}% · ${student.remainingClasses} left`}
             {student.absentClasses > 0 ? ` · ${student.absentClasses} absent` : ""}
           </T>
         </NumberBox>
-        <NumberBox label="Salary (full month)" value={student.fullSalary === null ? "—" : taka(student.fullSalary)} tone="primary">
+        <NumberBox label="Salary (this month)" value={student.fullSalary === null ? "—" : taka(student.fullSalary)} tone="primary">
           {!perStudent ? (
             <T variant="caption" color="primary">
               Fixed salary, not per student
+            </T>
+          ) : student.monthlyShare != null && student.fullSalary !== null && student.fullSalary !== student.monthlyShare ? (
+            <T variant="caption" color="primary">
+              Part of the {taka(student.monthlyShare)} monthly share: {student.totalClasses} of {student.monthClasses} classes of the month
+            </T>
+          ) : student.monthlyShare != null && !scheduled ? (
+            <T variant="caption" color="primary">
+              Monthly share {taka(student.monthlyShare)}, not counted without a routine
             </T>
           ) : null}
         </NumberBox>
@@ -136,12 +165,23 @@ export function SalaryCalculatorTab({ teacherId, search, header }: { teacherId: 
 
   const currentMonth = data?.currentMonth ?? academyMonthKey();
   const perStudent = data ? data.salaryType !== "monthly" : true;
+  const substitutes = data?.substituteClasses ?? 0;
+  // A fixed salary is paid in full; a finished month under the threshold is held (locked) until the office releases it
+  const finishedMonth = data ? data.month < currentMonth : false;
+  const fixedHint =
+    !totals || totals.progress === null
+      ? "Paid in full · no routine to measure classes"
+      : finishedMonth && totals.progress < SALARY_LOCK_THRESHOLD
+        ? `Class % ${totals.progress}: under ${SALARY_LOCK_THRESHOLD}%, held (locked) until released`
+        : `Paid in full · class % ${totals.progress}${finishedMonth ? "" : ` (locks under ${SALARY_LOCK_THRESHOLD}% at month end)`}`;
   // While another month loads, the previous month's tiles stay on screen (dimmed) instead of flashing a skeleton.
   // "Not failed" also covers the one render between picking a month and its request starting.
   const stale = !!data && data.month !== month && (loading || !error);
   // Student rows are listed only for the month the picker shows: never the previous month's numbers under the new label,
   // neither while the new month loads nor after its request failed
   const showRows = !!data && !!totals && data.month === month;
+
+  const generatedParts = data?.generated ? [data.generated.bonus > 0 ? `bonus ${taka(data.generated.bonus)}` : "", data.generated.deduction > 0 ? `deduction ${taka(data.generated.deduction)}` : ""].filter(Boolean).join(", ") : "";
 
   const top = (
     <View style={{ gap: 14, paddingBottom: 12 }}>
@@ -165,22 +205,28 @@ export function SalaryCalculatorTab({ teacherId, search, header }: { teacherId: 
             <StatTile
               label="Classes Done"
               value={`${totals.countedClasses} / ${totals.totalClasses}`}
-              sub={
-                totals.progress === null
+              sub={`${
+                totals.totalClasses === 0
                   ? `No schedules set${totals.doneClasses > 0 ? ` · ${totals.doneClasses} done` : ""}`
                   : `${totals.progress}% · ${totals.remainingClasses} left${totals.doneClasses > totals.countedClasses ? ` · ${totals.doneClasses - totals.countedClasses} extra` : ""}`
-              }
+              }${substitutes > 0 && !term ? ` · ${substitutes} substitute` : ""}`}
               icon="book-open"
               gradient="sky"
             />
-            <StatTile label="Salary (full month)" value={taka(totals.fullSalary)} sub={perStudent ? "All students together" : "Fixed monthly salary"} icon="dollar-sign" gradient="violet" />
-            <StatTile label="Earned So Far" value={taka(totals.earnedSalary)} sub={totals.fullSalary > 0 ? `${Math.round((totals.earnedSalary / totals.fullSalary) * 100)}% of the full month` : "By classes done"} icon="credit-card" gradient="emerald" />
+            <StatTile label="Salary (this month)" value={taka(totals.fullSalary)} sub={perStudent ? "If every routine class is done" : "Fixed monthly salary"} icon="dollar-sign" gradient="violet" />
+            <StatTile
+              label={perStudent ? "Earned So Far" : "Payable"}
+              value={taka(totals.earnedSalary)}
+              sub={!perStudent ? fixedHint : totals.fullSalary > 0 ? `${Math.round((totals.earnedSalary / totals.fullSalary) * 100)}% of this month's salary` : "By classes done"}
+              icon="credit-card"
+              gradient="emerald"
+            />
           </TileGrid>
           {data.generated ? (
             <Banner
               tone="success"
-              title={`Salary for ${formatMonthKey(data.month)} is generated: ${taka(data.generated.calculatedAmount)}`}
-              message={[data.generated.bonus > 0 ? `+ bonus ${taka(data.generated.bonus)}` : "", data.generated.deduction > 0 ? `− deduction ${taka(data.generated.deduction)}` : ""].filter(Boolean).join(" ") || undefined}
+              title={`Salary for ${formatMonthKey(data.month)} is generated: ${taka(data.generated.calculatedAmount)} payable`}
+              message={generatedParts ? `Includes ${generatedParts}` : undefined}
             >
               <Badge label={data.generated.status === "paid" ? "Paid" : "Due"} tone={data.generated.status === "paid" ? "success" : "warning"} />
             </Banner>
@@ -202,21 +248,36 @@ export function SalaryCalculatorTab({ teacherId, search, header }: { teacherId: 
       ListHeaderComponent={top}
       ListEmptyComponent={
         showRows ? (
-          <EmptyState icon="users" title="No students to calculate" message={term ? "No students match your search." : "This teacher currently has no students assigned."} />
+          <EmptyState icon="users" title="No students to calculate" message={term ? "No students match your search." : data && data.month < currentMonth ? `This teacher had no students in ${formatMonthKey(data.month)}.` : "This teacher currently has no students assigned."} />
         ) : stale ? (
           <SkeletonList count={2} lines={4} />
         ) : undefined
       }
       ListFooterComponent={
         showRows && totals ? (
-          <Row gap={8} align="flex-start" style={{ marginTop: 6 }}>
-            <Icon name="info" size={14} color={c.textFaint} />
-            <T variant="caption" color="muted" style={{ flex: 1 }}>
-              Classes for the month come from each student&apos;s weekly schedule. “Earned so far” is the full-month salary in proportion to the classes completed, so it is a progress figure, not the
-              payout.
-              {totals.unscheduled > 0 ? ` ${totals.unscheduled} student${totals.unscheduled === 1 ? " has" : "s have"} no schedule and ${totals.unscheduled === 1 ? "is" : "are"} left out of the class totals.` : ""}
-            </T>
-          </Row>
+          <View style={{ gap: 10, marginTop: 6 }}>
+            <Row gap={8} align="flex-start">
+              <Icon name="info" size={14} color={c.textFaint} />
+              <T variant="caption" color="muted" style={{ flex: 1 }}>
+                Classes for the month come from each student&apos;s weekly schedule, counted from the assign date up to the day before the unassign date (the day a student moves belongs to the new
+                teacher).{" "}
+                {perStudent
+                  ? "Each student earns their monthly share × classes done ÷ the classes of the whole month, so a student who joined or left mid-month brings only their part. It is a progress figure; the payout is the salary generated on the Salary page."
+                  : `A fixed salary is paid in full; if a finished month ends under ${SALARY_LOCK_THRESHOLD}% of the routine classes, it is held (locked) until the Teachers Development Department releases it.`}
+                {substitutes > 0
+                  ? ` ${substitutes} substitute class${substitutes === 1 ? "" : "es"} (students who were another teacher's that month) ${substitutes === 1 ? "is" : "are"} counted apart and add nothing here.`
+                  : ""}
+              </T>
+            </Row>
+            {totals.unscheduled > 0 ? (
+              <Banner
+                tone="warning"
+                message={`${totals.unscheduled} student${totals.unscheduled === 1 ? " has" : "s have"} no weekly schedule, so ${totals.unscheduled === 1 ? "it is" : "they are"} left out of the class totals${
+                  perStudent && totals.unscheduledShare > 0 ? ` and the salary (${taka(totals.unscheduledShare)} of monthly share not counted)` : ""
+                }. Set a routine to count ${totals.unscheduled === 1 ? "it" : "them"}.`}
+              />
+            ) : null}
+          </View>
         ) : undefined
       }
       renderItem={({ item }) => <StudentRow student={item} perStudent={perStudent} />}

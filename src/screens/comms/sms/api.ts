@@ -1,9 +1,4 @@
-import { Share } from "react-native";
-
 import { API_URL, SITE_URL, absoluteUrl, api } from "@/api/client";
-import { toast } from "@/ui";
-
-import { GATEWAY_APK } from "@/screens/comms/sms/types";
 
 /** The shape every Bulk SMS admin route answers with */
 export interface SmsReply<T> {
@@ -24,17 +19,8 @@ export const smsApi = {
 /** The server address to type into the gateway app: the same server this app talks to */
 export const SERVER_ADDRESS = API_URL || SITE_URL;
 
-/** Full download link of the gateway app */
-export const APK_URL = absoluteUrl(GATEWAY_APK.path);
-
-/** Shares the gateway app's download link (to WhatsApp, email…): the phone's stand-in for the website's QR code */
-export async function shareApkLink(): Promise<void> {
-  try {
-    await Share.share({ message: `Fajr SMS Gateway app (Android): ${APK_URL}` });
-  } catch {
-    toast.error("Could not open the share menu.");
-  }
-}
+/** The website's Bulk SMS page, where the gateway app is offered. This app must not hand out APK files (Google Play policy). */
+export const SMS_PAGE_URL = absoluteUrl("/sms");
 
 /**
  * A number in the form WhatsApp links want (country code, digits only).

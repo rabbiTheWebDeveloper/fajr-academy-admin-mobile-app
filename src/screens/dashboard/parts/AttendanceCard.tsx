@@ -109,7 +109,7 @@ export const AttendanceCard = React.memo(function AttendanceCard() {
             onPress={() => void submit()}
           />
           <T variant="caption" color="faint" center>
-            Your GPS location is saved with the {isCheckedIn ? "check-out" : "check-in"}, as on the website.
+            Your GPS location is saved with the {isCheckedIn ? "check-out" : "check-in"}, and HR can see it.
           </T>
         </View>
       ) : null}

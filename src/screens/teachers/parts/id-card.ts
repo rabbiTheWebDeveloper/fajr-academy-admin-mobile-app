@@ -9,6 +9,7 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
 import { absoluteUrl } from "@/api/client";
+import { CARD_ACCENT_COLOR, CARD_DESIGNATION_COLOR, CARD_TEXT_BOTTOM, CARD_TEXT_PADDING, CARD_TEXT_TOP, idCardTextSizes, printablePhotoUrl } from "@/lib/id-card-photo";
 import { escapeHtml } from "@/lib/format";
 import { shareHtmlAsPdf } from "@/lib/files";
 
@@ -38,8 +39,10 @@ export interface IdCardFields {
   bloodGroup: string;
   /** "" when the teacher has no photo (the card then shows a person outline) */
   photoUrl: string;
-  /** Name size on the 320-wide card: long names are set smaller */
+  /** Text sizes on the 320-wide card: long names and titles are set smaller */
   nameSize: number;
+  designationSize: number;
+  designationSpacing: number;
 }
 
 type CardTeacher = Pick<Teacher, "_id" | "fullName" | "designation" | "teacherId" | "bloodGroup" | "avatar">;
@@ -55,8 +58,13 @@ export function idCardFields(teacher: CardTeacher | null): IdCardFields {
     idNumber,
     bloodGroup: teacher?.bloodGroup || "A+",
     photoUrl: teacher?.avatar ? absoluteUrl(teacher.avatar) : "",
-    nameSize: fullName.length > 25 ? 19 : fullName.length > 17 ? 14 : 21,
+    ...idCardTextSizes(fullName, designation),
   };
+}
+
+/** The teacher with the photo a PDF can print (see printablePhotoUrl) */
+async function printable(teacher: CardTeacher): Promise<CardTeacher> {
+  return teacher.avatar ? { ...teacher, avatar: await printablePhotoUrl(absoluteUrl(teacher.avatar)) } : teacher;
 }
 
 /** One side of the card as HTML, scaled by `k` (1 = the website's 320 x 520 px) */
@@ -72,9 +80,10 @@ function cardInner(teacher: CardTeacher | null, side: CardSide, k: number): stri
   return `
     <img src="${CARD_TEMPLATE_URL}" alt="" style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;" />
     <div style="position:absolute;left:0;top:0;right:0;height:${px(PORTRAIT_HEIGHT)};overflow:hidden;background:${CARD_PHOTO_BG};display:flex;align-items:center;justify-content:center;">${portrait}</div>
-    <div style="position:absolute;left:0;right:0;top:${px(258)};bottom:0;padding:0 ${px(16)};text-align:center;">
-      <p style="${line}font-weight:900;font-size:${px(f.nameSize)};line-height:1.25;letter-spacing:0.02em;white-space:nowrap;overflow:hidden;">${escapeHtml(f.fullName)}</p>
-      <p style="${line}font-size:${px(13)};letter-spacing:0.1em;margin-top:${px(12)};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(f.designation)}</p>
+    <div style="position:absolute;left:0;right:0;top:${px(CARD_TEXT_TOP)};bottom:${px(CARD_TEXT_BOTTOM)};padding:0 ${px(CARD_TEXT_PADDING)};text-align:center;">
+      <p style="${line}font-weight:900;font-size:${px(f.nameSize)};line-height:1.15;letter-spacing:0.025em;overflow-wrap:break-word;text-wrap:balance;">${escapeHtml(f.fullName)}</p>
+      <div style="width:${px(40)};height:${px(3)};border-radius:${px(3)};background:${CARD_ACCENT_COLOR};margin:${px(10)} auto 0;"></div>
+      <p style="${line}color:${CARD_DESIGNATION_COLOR};font-size:${px(f.designationSize)};line-height:1.35;letter-spacing:${f.designationSpacing}em;margin-top:${px(10)};overflow-wrap:break-word;text-wrap:balance;">${escapeHtml(f.designation)}</p>
       <p style="${line}font-size:${px(14.5)};letter-spacing:0.05em;margin-top:${px(16)};">ID: ${escapeHtml(f.idNumber)}</p>
       <p style="${line}font-size:${px(14.5)};letter-spacing:0.05em;margin-top:${px(4)};">Blood Group: ${escapeHtml(f.bloodGroup)}</p>
     </div>`;
@@ -99,7 +108,7 @@ export function idCardFileName(teacher: CardTeacher | null, side: CardSide): str
 
 /** Shares one side as a PDF */
 export async function shareIdCardSide(teacher: CardTeacher, side: CardSide): Promise<void> {
-  await shareHtmlAsPdf(idCardHtml(teacher, side), idCardFileName(teacher, side));
+  await shareHtmlAsPdf(idCardHtml(await printable(teacher), side), idCardFileName(teacher, side));
 }
 
 /** CR80 card: 54 x 87.5 mm, in the printer's points (72 per inch) */
@@ -111,11 +120,12 @@ const CR80 = { width: Math.round((54 / 25.4) * 72 * 100) / 100, height: Math.rou
  */
 export async function shareIdCardAi(teacher: CardTeacher): Promise<void> {
   if (Platform.OS === "web") throw new Error("The .AI file is only available in the phone app.");
+  const card = await printable(teacher);
   const k = (54 / 25.4) * 96 / CARD_WIDTH;
   const pageStyle = `position:relative;width:54mm;height:87.5mm;overflow:hidden;background:${CARD_BACKGROUND};page-break-after:always;`;
   const html = `${PAGE_HEAD}<style>@page { size: 54mm 87.5mm; margin: 0; } html, body { margin: 0; padding: 0; } body { ${FONT} }</style></head><body>
-    <div style="${pageStyle}">${cardInner(teacher, "front", k)}</div>
-    <div style="${pageStyle.replace("page-break-after:always;", "")}">${cardInner(teacher, "back", k)}</div>
+    <div style="${pageStyle}">${cardInner(card, "front", k)}</div>
+    <div style="${pageStyle.replace("page-break-after:always;", "")}">${cardInner(card, "back", k)}</div>
   </body></html>`;
   const { uri } = await Print.printToFileAsync({ html, ...CR80 });
   const rawId = (teacher.teacherId || teacher.fullName || "Teacher").replace(/[^a-zA-Z0-9_-]/g, "_");

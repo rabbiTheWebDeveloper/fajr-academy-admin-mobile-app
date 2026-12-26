@@ -1,3 +1,5 @@
+import { idCardTextSizes } from "@/lib/id-card-photo";
+
 /** The signed-in account as GET /api/auth/me returns it (a User document without the password) */
 export interface MeUser {
   _id: string;
@@ -77,7 +79,5 @@ export function cardText(profile: CardProfile) {
   const designation = (profile.designation || (profile.role ? profile.role.replace("-", " ") : "ADMINISTRATOR")).toUpperCase();
   const id = profile.employeeId || (profile._id ? `FJRA-${profile._id.slice(-4).toUpperCase()}` : "FJRA-0001");
   const bloodGroup = profile.bloodGroup || "A+";
-  // The website shrinks long names so they stay on one line
-  const nameSize = fullName.length > 25 ? 19 : fullName.length > 17 ? 14 : 21;
-  return { fullName, designation, id, bloodGroup, nameSize };
+  return { fullName, designation, id, bloodGroup, ...idCardTextSizes(fullName, designation) };
 }

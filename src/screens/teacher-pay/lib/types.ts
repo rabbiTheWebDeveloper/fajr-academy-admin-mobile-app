@@ -38,7 +38,7 @@ export interface TeacherSalaryRecord {
   teacher?: SalaryTeacher | null;
   /** "YYYY-MM" */
   month: string;
-  /** "monthly" | "per-student-percentage" */
+  /** "monthly" | "per-student-percentage" | "per-student-amount" */
   salaryType: string;
   baseValue?: number;
   totalStudents?: number;
@@ -73,6 +73,9 @@ export interface TeacherChoice {
   teacherId?: string;
   email?: string;
   phone?: string;
+  /** The salary rule from the teacher's profile */
+  salary?: number;
+  salaryType?: string;
 }
 
 export interface TeacherChoicesReply {

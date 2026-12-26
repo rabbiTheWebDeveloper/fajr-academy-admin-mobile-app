@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/format";
 import { useTheme } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
 import { Avatar, Badge, Button, Card, Divider, Icon, IconButton, Row, T } from "@/ui";
+import { salaryBaseLine, salaryTypeLabel } from "@/screens/teacher-pay/lib/salary-form";
 import type { TeacherSalaryRecord } from "@/screens/teacher-pay/lib/types";
 import { academyMonthKey } from "@/lib/format";
 import { SalaryLockBadge, lockStateOf } from "@/screens/teacher-pay/parts/SalaryLockBadge";
@@ -26,7 +27,6 @@ function SalaryCard({ salary, approving, busy, onApprove, onMore }: SalaryCardPr
   const { c } = useTheme();
   const teacher = salary.teacher;
   const paid = salary.status === "paid";
-  const monthly = salary.salaryType === "monthly";
 
   return (
     <Card padding={0} onPress={() => onMore(salary)}>
@@ -70,11 +70,11 @@ function SalaryCard({ salary, approving, busy, onApprove, onMore }: SalaryCardPr
             <Row gap={6}>
               <Icon name="credit-card" size={13} color={c.textFaint} />
               <T variant="smallStrong" numberOfLines={1} style={{ flex: 1 }}>
-                {monthly ? "Fixed Monthly" : "Student Percentage"}
+                {salaryTypeLabel(salary.salaryType)}
               </T>
             </Row>
             <T variant="small" color="muted">
-              {monthly ? `Basic: ${formatMoney(salary.baseValue)}` : `${salary.baseValue ?? 0}% of ${formatMoney(salary.totalStudentFees)}`}
+              {salaryBaseLine(salary)}
             </T>
           </View>
         </Row>

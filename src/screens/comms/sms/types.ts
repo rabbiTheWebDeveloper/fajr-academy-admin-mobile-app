@@ -134,9 +134,6 @@ export interface PairingReply {
   expiresAt: string | null;
 }
 
-/** The gateway app, served from the website's public/downloads. Static files skip the login proxy, so a phone can download it directly. */
-export const GATEWAY_APK = { path: "/downloads/app-release.apk", fileName: "fajr-sms-gateway.apk" };
-
 /** Label and look of each message status (the website's STATUS_META) */
 export const STATUS_META: Record<SmsStatus, { label: string; tone: Tone; solid?: boolean }> = {
   queued: { label: "Waiting", tone: "neutral" },

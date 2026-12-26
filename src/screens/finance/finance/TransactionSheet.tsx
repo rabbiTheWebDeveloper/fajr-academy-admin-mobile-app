@@ -9,7 +9,7 @@ import { PaymentStatusBadge, UserStamp } from "@/screens/finance/finance/parts";
 import { PAYMENT_STATUSES, STATUS_LABELS, formatDate, formatDateTime, formatTaka, paymentMethodText, typeLabel, type Payment } from "@/screens/finance/lib/finance-shared";
 import { updatePayment } from "@/screens/finance/lib/payment-api";
 
-type Busy = "status" | "mr" | "delete" | "download" | "print" | null;
+type Busy = "status" | "mr" | "delete" | "download" | "download-batch" | "print" | null;
 
 interface Props {
   payment: Payment | null;
@@ -19,7 +19,7 @@ interface Props {
   /** Called after a status or MR number change with the saved payment, read back through the photo rule */
   onChanged: (payment: Payment | undefined) => void;
   onDeleted: () => void;
-  onInvoice: (payment: Payment, print: boolean) => Promise<void>;
+  onInvoice: (payment: Payment, print: boolean, combined?: boolean) => Promise<void>;
 }
 
 /** One transaction: who paid what, with the everyday actions (status, MR number, invoice) and Edit / Delete */
@@ -75,11 +75,11 @@ export default function TransactionSheet({ payment, visible, onClose, onEdit, on
     }
   };
 
-  const invoice = async (print: boolean) => {
-    setBusy(print ? "print" : "download");
+  const invoice = async (print: boolean, combined = false) => {
+    setBusy(print ? "print" : combined ? "download-batch" : "download");
     setError("");
     try {
-      await onInvoice(payment, print);
+      await onInvoice(payment, print, combined);
     } catch {
       setError("Could not create the invoice. Please try again.");
     } finally {
@@ -100,6 +100,9 @@ export default function TransactionSheet({ payment, visible, onClose, onEdit, on
             <Button title="Invoice PDF" icon="download" style={{ flex: 1 }} block loading={busy === "download"} disabled={busy !== null && busy !== "download"} onPress={() => void invoice(false)} />
             <Button title="Print" icon="printer" variant="outline" style={{ flex: 1 }} block loading={busy === "print"} disabled={busy !== null && busy !== "print"} onPress={() => void invoice(true)} />
           </Row>
+          {payment.batchId ? (
+            <Button title="Combined multi-month PDF" icon="layers" variant="outline" block loading={busy === "download-batch"} disabled={busy !== null && busy !== "download-batch"} onPress={() => void invoice(false, true)} />
+          ) : null}
           <Row gap={8}>
             <Button title="Edit" icon="edit-2" variant="secondary" style={{ flex: 1 }} block disabled={busy !== null} onPress={() => onEdit(payment)} />
             <Button title="Delete" icon="trash-2" variant="dangerSoft" style={{ flex: 1 }} block loading={busy === "delete"} disabled={busy !== null && busy !== "delete"} onPress={() => void remove()} />

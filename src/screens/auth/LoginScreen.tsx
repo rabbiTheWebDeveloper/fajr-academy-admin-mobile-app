@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Session } from "@/api/session";
 import { useAuth } from "@/auth/AuthContext";
-import { callPhone, openInApp, openWhatsApp } from "@/lib/device";
+import { PRIVACY_POLICY_URL, callPhone, openInApp, openWhatsApp } from "@/lib/device";
 import PasswordResetFlow from "@/screens/auth/PasswordResetFlow";
 import { Button, Sheet } from "@/ui";
 
@@ -194,6 +194,9 @@ export default function LoginScreen() {
           </View>
 
           <Text style={{ marginTop: 18, color: "rgba(191,219,254,0.6)", fontSize: 11.5, textAlign: "center" }}>For admins and dashboard roles. Students and teachers use the Fajr Academy app.</Text>
+          <Pressable onPress={() => void openInApp(PRIVACY_POLICY_URL)} accessibilityRole="link" hitSlop={8} style={{ alignSelf: "center", paddingVertical: 10 }}>
+            <Text style={{ color: "#bfdbfe", fontSize: 12.5, textDecorationLine: "underline" }}>Privacy Policy</Text>
+          </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
 

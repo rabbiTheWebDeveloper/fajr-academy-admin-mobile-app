@@ -3,15 +3,17 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { api, errorMessage } from "@/api/client";
 import { useAuth } from "@/auth/AuthContext";
+import { PRIVACY_POLICY_URL, openInApp } from "@/lib/device";
 import { pickImage, uploadFile } from "@/lib/files";
 import { useFetch } from "@/lib/hooks";
+import { IdCardPhotoGuide } from "@/screens/shared/IdCardPhotoGuide";
 import { formatRoleName } from "@/screens/system/lib/format";
 import { IdCardSection } from "@/screens/system/settings/IdCardSection";
 import { SessionsCard } from "@/screens/system/settings/SessionsCard";
 import { BLOOD_GROUPS, type MeReply, type MeUser, type ProfileForm, type SessionsReply } from "@/screens/system/settings/types";
 import { useTheme, type ThemeMode } from "@/theme/ThemeContext";
 import { radius } from "@/theme/palette";
-import { Avatar, Badge, Banner, Button, Card, ErrorState, Icon, Input, Row, Screen, SectionHeader, Select, Sheet, SkeletonCard, SkeletonList, T, toast, type IconName } from "@/ui";
+import { Avatar, Badge, Banner, Button, Card, ErrorState, Icon, Input, Row, Screen, SectionHeader, Select, SkeletonCard, SkeletonList, T, toast, type IconName } from "@/ui";
 
 /** The website fills empty card fields with these before showing the form */
 function formFromUser(user: MeUser): ProfileForm {
@@ -45,7 +47,6 @@ export default function SettingsScreen() {
   const [photoPending, setPhotoPending] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [photoGuide, setPhotoGuide] = useState(false);
 
   // Read once (and on pull-to-refresh) so a quiet reload never overwrites what is being typed.
   // The form is filled in the same update as the reply, so the screen never shows a loaded reply without a form
@@ -181,7 +182,7 @@ export default function SettingsScreen() {
           </Row>
           <Row gap={8} wrap justify="center">
             <Button title={uploading ? "Uploading..." : "Change Photo"} icon="camera" size="sm" variant="outline" disabled={uploading} onPress={changePhoto} />
-            <Button title="ID Card Photo Guide" icon="info" size="sm" variant="ghost" onPress={() => setPhotoGuide(true)} />
+            <IdCardPhotoGuide />
           </Row>
           {photoPending ? <Banner tone="info" message="Profile photo uploaded! Tap Save Profile Changes to apply it." style={{ alignSelf: "stretch" }} /> : null}
         </Card>
@@ -258,23 +259,9 @@ export default function SettingsScreen() {
         {message ? <Banner tone="danger" message={message} onClose={() => setMessage("")} /> : null}
 
         <SessionsCard history={history} />
-      </Screen>
 
-      <Sheet visible={photoGuide} onClose={() => setPhotoGuide(false)} title="ID Card Photo Specifications">
-        {[
-          { label: "Aspect Ratio", value: "3:4 or 4:5 (Vertical Portrait)" },
-          { label: "Recommended Size", value: "516 px × 527 px" },
-          { label: "Framing", value: "Centered bust-up portrait with clear background" },
-        ].map((item) => (
-          <Row key={item.label} align="flex-start" gap={10}>
-            <Icon name="check-circle" size={16} color={c.primary} style={{ marginTop: 2 }} />
-            <T style={{ flex: 1 }}>
-              <T variant="bodyStrong">{item.label}: </T>
-              {item.value}
-            </T>
-          </Row>
-        ))}
-      </Sheet>
+        <Button title="Privacy Policy" icon="shield" variant="ghost" block onPress={() => void openInApp(PRIVACY_POLICY_URL)} />
+      </Screen>
     </>
   );
 }

@@ -12,6 +12,7 @@ import { useTheme } from "@/theme/ThemeContext";
 import { ActionMenu, Banner, Button, EmptyState, ErrorState, Fab, Pagination, Row, Screen, SearchBar, SkeletonList, T, toast, type ActionItem } from "@/ui";
 import { ExportProblem, exportStudents, type ExportFormat } from "@/screens/students/parts/export";
 import { FilterBar, defaultFilters, type StudentFilters } from "@/screens/students/parts/FilterBar";
+import { MetaPurchaseSheet } from "@/screens/students/parts/MetaPurchaseSheet";
 import { StudentCard } from "@/screens/students/parts/StudentCard";
 import { canDeleteStudents, currentMonthLabel, useStudentLookups, type Student, type StudentsReply } from "@/screens/students/parts/shared";
 import { StudentDueFollowUpSheet, StudentFollowUpSheet } from "@/screens/students/parts/FollowUpSheets";
@@ -36,6 +37,7 @@ function filtersFromParams(params: Params): StudentFilters {
     paymentStatus: text(params.paymentStatus),
     teacherFilter: text(params.teacherFilter),
     crmFilter: text(params.crmFilter),
+    country: text(params.country),
     fromDate: text(params.fromDate),
     toDate: text(params.toDate),
     courseId: text(params.courseId),
@@ -64,6 +66,7 @@ export default function StudentsScreen() {
   const [page, setPage] = useState(() => Number(text((routeParams ?? NO_PARAMS).page)) || 1);
   const [menuFor, setMenuFor] = useState<Student | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [purchaseOpen, setPurchaseOpen] = useState(false);
   const [followUpFor, setFollowUpFor] = useState<Student | null>(null);
   const [dueFollowUpFor, setDueFollowUpFor] = useState<Student | null>(null);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
@@ -141,7 +144,7 @@ export default function StudentsScreen() {
   }, []);
 
   const currentMonth = currentMonthLabel();
-  const hasActiveFilters = !!(search || filters.status || (filters.month && filters.month !== currentMonth) || filters.paymentStatus || filters.teacherFilter || filters.crmFilter || filters.fromDate || filters.toDate || filters.courseId || filters.followUpFilter || filters.dueFollowUpFilter || page > 1);
+  const hasActiveFilters = !!(search || filters.status || (filters.month && filters.month !== currentMonth) || filters.paymentStatus || filters.teacherFilter || filters.crmFilter || filters.country || filters.fromDate || filters.toDate || filters.courseId || filters.followUpFilter || filters.dueFollowUpFilter || page > 1);
 
   const resetFilters = useCallback(() => {
     setSearch("");
@@ -232,6 +235,7 @@ export default function StudentsScreen() {
         <T variant="smallStrong" color="muted" style={{ flex: 1 }}>
           {firstLoad ? "Loading students..." : `${formatNumber(total)} total student${total !== 1 ? "s" : ""}`}
         </T>
+        <Button title="Purchase CAPI" icon="shopping-bag" variant="outline" size="sm" onPress={() => setPurchaseOpen(true)} />
         <Button title="Export" icon="download" variant="outline" size="sm" loading={!!exporting} onPress={() => setExportOpen(true)} />
       </Row>
       <ReadOnlyNotice module="student-crm" featureName="Student CRM" />
@@ -245,7 +249,7 @@ export default function StudentsScreen() {
         onChangeText={setSearch}
         placeholder="Search name, ID, phone, date, email, teacher, CRM"
       />
-      <FilterBar filters={filters} onChange={changeFilters} teachers={lookups.teachers} users={lookups.users} courses={lookups.courses} showReset={hasActiveFilters} onReset={resetFilters} dueCounts={data?.dueFollowUpCounts} />
+      <FilterBar filters={filters} onChange={changeFilters} teachers={lookups.teachers} users={lookups.users} courses={lookups.courses} showReset={hasActiveFilters} onReset={resetFilters} dueCounts={data?.dueFollowUpCounts} countries={data?.countryOptions} />
     </View>
   );
 
@@ -302,6 +306,7 @@ export default function StudentsScreen() {
         ]}
       />
       {sheets.element}
+      <MetaPurchaseSheet visible={purchaseOpen} onClose={() => setPurchaseOpen(false)} canSend={can("student-crm", "create")} onSynced={() => void reload()} />
       <StudentFollowUpSheet student={followUpFor} canEdit={canFollowUp} onClose={() => setFollowUpFor(null)} onChanged={() => void reload()} />
       <StudentDueFollowUpSheet student={dueFollowUpFor} targetMonth={filters.month} canEdit={canFollowUp} onClose={() => setDueFollowUpFor(null)} onChanged={() => void reload()} />
     </>

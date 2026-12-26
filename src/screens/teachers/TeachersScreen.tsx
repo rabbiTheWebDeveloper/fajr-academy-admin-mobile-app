@@ -277,7 +277,7 @@ export default function TeachersScreen() {
     ? [
         { key: "view", label: "View Details", icon: "eye", onPress: () => openDetail(menuFor) },
         { key: "notes", label: "Notes & Timeline", icon: "file-text", onPress: () => nav.go("TeachersNotes", { id: menuFor._id }) },
-        { key: "students", label: "Assigned Students", icon: "users", description: `${menuFor.studentCount || 0} active`, onPress: () => openStudents(menuFor, "assigned") },
+        { key: "students", label: "Assigned Students", icon: "users", description: `${menuFor.studentCount || 0} assigned now${typeof menuFor.activeStudentCount === "number" ? ` (${menuFor.activeStudentCount} active)` : ""}`, onPress: () => openStudents(menuFor, "assigned") },
         { key: "history", label: "Student Assign & Unassign History", icon: "clock", onPress: () => openStudents(menuFor, "history") },
         { key: "salary", label: "Salary History & Payout Ledger", icon: "file", onPress: () => openSalaryHistory(menuFor) },
         { key: "idcard", label: "Digital ID Card & Approval", icon: "credit-card", hidden: !canIdCard, onPress: () => openIdCard(menuFor) },
@@ -373,6 +373,7 @@ export default function TeachersScreen() {
                 serial={(page - 1) * LIMIT + idx + 1}
                 canUpdate={canUpdate}
                 canIdCard={canIdCard}
+                newOnly={isAdminOrSuperAdmin && salaryScope === "month-assigned"}
                 onOpen={openDetail}
                 onMenu={setMenuFor}
                 onQuickSalary={setSalaryFor}

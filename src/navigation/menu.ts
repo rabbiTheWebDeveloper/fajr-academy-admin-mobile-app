@@ -66,6 +66,7 @@ export const MENU_GROUPS: MenuGroup[] = [
     icon: "dollar-sign",
     items: [
       { route: "Finance", label: "Finance & Billing", icon: "dollar-sign", permission: "finance-billing", keywords: "payments invoices transactions" },
+      { route: "ManualInvoice", label: "Manual Invoice", icon: "edit-3", permission: "finance-billing", keywords: "receipt money receipt pdf custom invoice" },
       { route: "OnlinePayments", label: "Online Payments", icon: "credit-card", permission: "online-payment", keywords: "sslcommerz bkash gateway" },
       { route: "SalaryReports", label: "Salary Reports", mIcon: "cash-multiple", permission: "salary-report", keywords: "monthly salary report" },
       { route: "SalaryProcessing", label: "Salary Processing", icon: "dollar-sign", permission: "salary-management", keywords: "disburse payout" },
@@ -125,6 +126,7 @@ export const MENU_GROUPS: MenuGroup[] = [
       { route: "SystemHealth", label: "System Health", icon: "activity", permission: "system-health" },
       { route: "AuditLogs", label: "Audit Logs", icon: "file-text", permission: "audit-logs", keywords: "security" },
       { route: "VisitorStats", label: "Visitor Stats", icon: "trending-up", permission: "visitor-stats", keywords: "analytics traffic" },
+      { route: "AdminAppUpdate", label: "Admin Mobile App", icon: "smartphone", permission: "dashboard", openToAll: true, keywords: "android google play update version install" },
     ],
   },
 ];

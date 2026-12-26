@@ -24,6 +24,9 @@ npm install --legacy-peer-deps
 npm run build:apk
 ```
 
+With npm 12 or newer, install with `npm install --legacy-peer-deps --allow-remote=root`: the Excel library
+(`xlsx`) is downloaded from its maker's own site, which npm 12 refuses by default.
+
 The APK is written to `dist\FajrAdmin-<version>.apk`. The first build takes a long time (it compiles the
 native parts); later builds only re-bundle the JavaScript.
 
@@ -35,7 +38,8 @@ Other commands: `npm run typecheck` (TypeScript), `npm run export:check` (bundle
 build, to catch broken imports), `npm run prebuild` (re-creates the `android/` folder from `app.json`).
 
 To release a new version: raise `expo.version` and `expo.android.versionCode` in `app.json`, run
-`npm run prebuild`, then `npm run build:apk`.
+`npm run prebuild`, then `npm run build:aab` for Google Play (or `npm run build:apk` for a test copy). The app's
+update popup opens Google Play, so raise the version numbers on the website only after the version is live there.
 
 ## The signing key (back it up)
 
@@ -76,13 +80,15 @@ src/
     teacher-pay/        Teacher Salaries, Salary Reports per teacher, Payment Info, Salary Processing
     classes/            Classes Overview, Class Reports
     academics/          Course Management (with curriculum), TOT Quiz Management
-    finance/            Finance & Billing, Salary Reports
+    finance/            Finance & Billing, Manual Invoice, Salary Reports
     accounts/           Accounts Dashboard, Cash Book, Payment List, Reports (behind the PIN lock)
     staff/              Staff List, Attendance, Leave, Payroll, Daily Reports, Activity Logs
     hr/                 Employee List, Attendance List, Application List, E-Application
     ops/                Tasks, Support Tickets, CEO Requests, Global Notices
     comms/              Email Management, Bulk SMS
-    system/             Roles & Permissions, Settings, System Health, Audit Logs, Visitor Stats
+    system/             Roles & Permissions, Settings, System Health, Audit Logs, Visitor Stats, Admin Mobile App
+                        (the latest release and how to install it)
+    shared/             parts used by more than one area (ID card photo guide, Meta match quality)
 ```
 
 Each folder under `screens/` has a `routes.tsx` that lists its pages (name, title, website path, permission).

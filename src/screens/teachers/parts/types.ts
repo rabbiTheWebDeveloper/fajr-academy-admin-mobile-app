@@ -85,7 +85,11 @@ export interface Teacher {
   createdAt?: string;
   updatedAt?: string;
   paymentInfo?: PaymentInfo | null;
+  /** Students assigned right now, and how many of them are active */
   studentCount?: number;
+  activeStudentCount?: number;
+  /** Students of the month picked in the summary cards (the newly assigned ones in the "assigned in" view); sent with the financial summary */
+  monthStudentCount?: number;
   courses?: TeacherCourse[];
 }
 
@@ -127,6 +131,8 @@ export interface AssignedStudent {
   course?: StudentCourse | null;
   monthlyFee?: number;
   assignedAt?: string | null;
+  /** No assignment record exists: `assignedAt` is the class start / admission date */
+  estimatedAssignDate?: boolean;
   note?: string;
 }
 
@@ -134,7 +140,10 @@ export interface HistoryEntry {
   _id: string;
   student: AssignedStudent & { isCurrentlyAssigned?: boolean };
   assignedAt?: string | null;
+  estimatedAssignDate?: boolean;
   unassignedAt?: string | null;
+  /** No unassign date was recorded: the day the student's next assignment began */
+  inferredUnassignedAt?: string | null;
   note?: string;
   isActive: boolean;
 }
@@ -147,6 +156,8 @@ export interface AvailableStudent {
   status?: string;
   course?: StudentCourse | null;
   currentTeacher?: { _id: string; fullName: string; teacherId?: string } | null;
+  /** Already with this teacher: not offered for assigning again */
+  isCurrentTeacherThis?: boolean;
 }
 
 export interface StudentsReply {
