@@ -96,7 +96,7 @@ export const TeacherCard = React.memo(function TeacherCard({ teacher, rank, expa
               {teacher.fullName || "—"}
             </T>
             <T variant="caption" color="muted" numberOfLines={1}>
-              {teacher.designation || "Instructor"}
+              {teacher.designation || "Teacher"}
             </T>
             <T variant="caption" color="faint" numberOfLines={1} style={{ fontFamily: "monospace" }}>
               {teacher.teacherId || "—"}

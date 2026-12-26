@@ -152,7 +152,7 @@ export default function TeacherNotesScreen() {
         icon="file-text"
         tone="warning"
         title="Teacher Notes & Timeline"
-        subtitle={teacher ? `${teacher.fullName} (${teacher.teacherId || "ID: Pending"}) · ${teacher.designation || "Instructor"}` : undefined}
+        subtitle={teacher ? `${teacher.fullName} (${teacher.teacherId || "ID: Pending"}) · ${teacher.designation || "Teacher"}` : undefined}
         count={`${notes.length} ${notes.length === 1 ? "Note" : "Notes"}`}
       />
       <Card style={{ gap: 12, borderColor: c.warning, backgroundColor: c.warningSoft }}>

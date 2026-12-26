@@ -119,7 +119,7 @@ export function dossierHtml(teacher: Teacher, first: boolean): string {
     : [["—", "Standard Islamic Academy Induction Criteria Met", "Fajr Academy Verified Faculty", "—", "Verified"]];
 
   const expRows = teacher.experiences?.length
-    ? teacher.experiences.map((x, i) => [String(i + 1), x.position || "Instructor / Teacher", x.institute || "Madrasah / Academy", x.time || "—", x.description || "Quran recitation, Tajweed rules coaching, and syllabus evaluation."])
+    ? teacher.experiences.map((x, i) => [String(i + 1), x.position || "Teacher", x.institute || "Madrasah / Academy", x.time || "—", x.description || "Quran recitation, Tajweed rules coaching, and syllabus evaluation."])
     : [["1", teacher.designation || "Faculty Member", "Fajr Academy Online", "Active Service", "Online Quranic pedagogy, individualized recitation guidance, and student progress mentorship."]];
 
   const achRows = (teacher.achievements ?? []).map((a, i) => [String(i + 1), a.title || "Honor of Excellence", a.year || "—", a.description || "Recognized for exemplary dedication and high-quality teaching standards."]);

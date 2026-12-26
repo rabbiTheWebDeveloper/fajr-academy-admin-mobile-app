@@ -26,7 +26,7 @@ export const MARKETING_TEMPLATES: MarketingTemplate[] = [
     greeting: "Dear {{name}},",
     body: `I hope this email finds you well.
 
-I am reaching out from <strong>Fajr Academy</strong>, an international online Islamic &amp; academic education institution serving students globally with structured live classes, certified instructors, and modern learning operations.
+I am reaching out from <strong>Fajr Academy</strong>, an international online Islamic &amp; academic education institution serving students globally with structured live classes, certified teachers, and modern learning operations.
 
 We have been following the inspiring work at <strong>{{company}}</strong> and see a strong alignment between our organizations. We would love to explore how we can collaborate on:
 
@@ -64,7 +64,7 @@ No pressure at all — if this sounds interesting, simply reply to this email an
     badge: "Education",
     description: "Ideal for schools, academies, and educational institutions seeking curriculum or teacher partnerships.",
     subject: "Academic Collaboration Proposal — Fajr Academy & {{company}}",
-    preheader: "Partnering to elevate online learning and instructor excellence.",
+    preheader: "Partnering to elevate online learning and teacher excellence.",
     greeting: "Dear {{name}},",
     body: `Greetings from <strong>Fajr Academy</strong>.
 

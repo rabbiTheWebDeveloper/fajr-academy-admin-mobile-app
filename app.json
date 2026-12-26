@@ -2,7 +2,11 @@
   "expo": {
     "name": "Fajr Admin",
     "slug": "fajr-academy-admin",
+<<<<<<< Updated upstream
     "version": "1.2.0",
+=======
+    "version": "1.2.2",
+>>>>>>> Stashed changes
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -15,7 +19,11 @@
     ],
     "android": {
       "package": "io.fajracademy.admin",
+<<<<<<< Updated upstream
       "versionCode": 3,
+=======
+      "versionCode": 5,
+>>>>>>> Stashed changes
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#060d20"

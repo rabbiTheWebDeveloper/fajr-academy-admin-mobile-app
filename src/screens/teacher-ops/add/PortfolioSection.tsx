@@ -137,7 +137,7 @@ export function PortfolioSection({ headline, url, urlError, impact, expertise, p
         value={impact}
         onChangeText={onImpact}
         multiline
-        placeholder="Describe instructor's methodology, student tarbiyah approach, Hifz retention rate, or track record..."
+        placeholder="Describe teacher's methodology, student tarbiyah approach, Hifz retention rate, or track record..."
         hint="E.g. “Over 6 years, mentored 200+ students in Tajweed, with 25 graduating full Quran Hifz with connected Sanad.”"
       />
     </FormSection>

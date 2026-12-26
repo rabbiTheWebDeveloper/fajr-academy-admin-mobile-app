@@ -127,7 +127,7 @@ export function CredentialSections({ teacher }: { teacher: Teacher }) {
             <TintBox key={i} tone="neutral">
               <Row justify="space-between" align="flex-start" gap={8}>
                 <T variant="bodyStrong" style={{ flex: 1 }}>
-                  {x.position || "Instructor"}
+                  {x.position || "Teacher"}
                 </T>
                 {x.time ? <Badge label={x.time} tone="info" /> : null}
               </Row>

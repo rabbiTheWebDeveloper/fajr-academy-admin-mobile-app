@@ -215,7 +215,7 @@ export default function TeacherAddScreen() {
       }
     >
       <T variant="small" color="muted">
-        {isEdit ? "Update this instructor's personal, professional, experience, and portfolio credentials." : "Register a new instructor with personal, professional, experience, and full portfolio credentials."}
+        {isEdit ? "Update this teacher's personal, professional, experience, and portfolio credentials." : "Register a new teacher with personal, professional, experience, and full portfolio credentials."}
       </T>
 
       {!canSave ? <Banner tone="info" icon="eye" title="View only" message={`Your role cannot ${isEdit ? "update" : "add"} teachers, so this form cannot be saved.`} /> : null}

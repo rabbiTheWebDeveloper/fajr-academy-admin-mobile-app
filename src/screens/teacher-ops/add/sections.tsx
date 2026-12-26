@@ -85,7 +85,7 @@ export function ExperiencesSection({ items, onChange, onAdd }: { items: Experien
       {items.map((e, index) => (
         <EntryBox key={index} tone="primary" index={index} label="Experience" onRemove={() => onChange(items.filter((_, i) => i !== index))}>
           <Input label="Institution / Academy" value={e.institute} onChangeText={(v) => onChange(update(items, index, { institute: v }))} placeholder="e.g. Al-Noor Islamic Academy" />
-          <Input label="Designation / Role" value={e.position} onChangeText={(v) => onChange(update(items, index, { position: v }))} placeholder="e.g. Senior Tajweed Instructor" />
+          <Input label="Designation / Role" value={e.position} onChangeText={(v) => onChange(update(items, index, { position: v }))} placeholder="e.g. Senior Tajweed Teacher" />
           <Input label="Duration / Time" value={e.time} onChangeText={(v) => onChange(update(items, index, { time: v }))} placeholder="e.g. 2018 - 2022" />
           <Input
             label="Role summary"
